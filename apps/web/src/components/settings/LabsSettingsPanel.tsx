@@ -1,3 +1,4 @@
+import { useHideEmptyProjects } from "~/hooks/useHideEmptyProjects";
 import { msg } from "gt-react";
 import {
   backgroundCompactionDescription,
@@ -139,6 +140,7 @@ function LabsSettings() {
 }
 
 function BoringSidebarRow() {
+  const [hideEmptyProjects, setHideEmptyProjects] = useHideEmptyProjects();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -158,6 +160,19 @@ function BoringSidebarRow() {
     >
       {settings.boringSidebarEnabled ? (
         <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
+          <SettingsRow
+            {...searchableSetting("hide-empty-projects")}
+            devicePreference
+            className="px-0 py-2 sm:px-0"
+            description={gt`Hide folders with no visible threads. Projects stay available when you start a new thread.`}
+            control={
+              <Switch
+                checked={hideEmptyProjects}
+                onCheckedChange={(checked) => setHideEmptyProjects(Boolean(checked))}
+                aria-label={gt`Hide empty projects`}
+              />
+            }
+          />
           <BoringSidebarMultilineRow />
         </div>
       ) : null}
