@@ -17554,6 +17554,8 @@
   "f3bab99c3035d8e4": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans T3 Code, comme un outil T3 qui échoue.",
   "9d32746c0e493ffb": "Bêta",
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
+  "c35f7029987b0523": "Masque les dossiers sans discussion visible. Les projets restent disponibles pour démarrer une discussion.",
+  "81389b04af151dc1": "Masquer les projets vides",
   "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
   "450a2adc716f74ab": "Garde ensemble dans la barre latérale les fils liés de cette machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Tant qu'il est désactivé, ses fils gardent leurs groupes, mais rien ne les affiche.",
   "2f50aa20dc2b1bf0": "Groupes de fils",

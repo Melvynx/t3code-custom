@@ -567,6 +567,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta group related threads sidebar machines")],
   },
   {
+    id: "hide-empty-projects",
+    title: msg("Hide empty projects"),
+    to: "/settings/labs",
+    targetId: "boring-sidebar",
+  },
+  {
     id: "boring-sidebar-multiline",
     title: msg("Two-line folder rows"),
     to: "/settings/labs",
