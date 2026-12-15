@@ -1,3 +1,4 @@
+import { useHideEmptyProjects } from "~/hooks/useHideEmptyProjects";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -1105,6 +1106,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const manualProjectOrder = useClientSettings(
     (settings) => settings.sidebarProjectSortOrder === "manual",
   );
+  const [hideEmptyProjects] = useHideEmptyProjects();
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const groupTintEnabled = useClientSettings((settings) => settings.sidebarThreadGroupTint);
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
@@ -1529,7 +1531,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : scopedProjectGroups
       : null,
     keepEmptyFolders: (group) =>
-      scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+      !hideEmptyProjects && (scopedProjectGroups.length > 0 || !group.archived),
   });
 
   const setThreadGroups = useSetThreadGroups();
