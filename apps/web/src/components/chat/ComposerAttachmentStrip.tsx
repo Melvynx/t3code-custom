@@ -1,3 +1,4 @@
+import { PlusIcon } from "@phosphor-icons/react";
 import type {
   ChatAttachment,
   ChatFileAttachment,
@@ -9,15 +10,7 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import {
-  CircleAlertIcon,
-  FileIcon,
-  FolderIcon,
-  ImageIcon,
-  PaperclipIcon,
-  PlayIcon,
-  XIcon,
-} from "lucide-react";
+import { CircleAlertIcon, FileIcon, FolderIcon, ImageIcon, PlayIcon, XIcon } from "lucide-react";
 import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
 
 import {
@@ -855,8 +848,7 @@ export function ComposerAttachButton({
   readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  // The clip's weight sits in its upper loop; 1px down reads as centered on the row.
-  const icon = <PaperclipIcon className="translate-y-px" />;
+  const icon = <PlusIcon className="size-5" />;
   if (onPickFolder === undefined) {
     return (
       <SharedTooltipTrigger

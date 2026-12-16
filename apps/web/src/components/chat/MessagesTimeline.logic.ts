@@ -2410,6 +2410,17 @@ export function deriveMessagesTimelineRows(
         agents: agentsByRun.get(turnFold.runId),
         expanded,
       });
+      if (!expanded && (input.toolCallVisibility ?? "showAll") === "showAll") {
+        const hiddenWork = [...turnFold.hiddenEntryIds].flatMap((id) => {
+          const entry = timelineEntryById.get(id);
+          return entry?.kind === "work" && !collapsedSupersededEntryIds.has(id)
+            ? [entry.entry]
+            : [];
+        });
+        nextRows.push(
+          ...viewedImagesRows(`turn-fold:${turnFold.runId}`, turnFold.createdAt, hiddenWork),
+        );
+      }
     }
 
     // A stopped compaction's own divider already says it stopped.

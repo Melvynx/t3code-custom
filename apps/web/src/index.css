@@ -2916,3 +2916,126 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* Keep the editable line between the two actions. Let long prompts grow upward. */
+@container composer-surface (min-width: 30rem) {
+  [data-simple-composer] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    /* Same space above and below, so the line sits on the card's centre. */
+    padding: 0.3125rem 0.5rem;
+    column-gap: 0.375rem;
+
+    & [data-chat-composer-body] {
+      grid-area: 1 / 2;
+      min-width: 0;
+      padding: 0 0.25rem;
+    }
+    /* One line is exactly as tall as the buttons, with the text centred in it. */
+    & .composer-tiptap {
+      margin-block: 0;
+      min-height: 2.25rem;
+      padding-block: calc((2.25rem - 1lh) / 2);
+    }
+    & [data-chat-composer-body] .text-placeholder {
+      padding-block: calc((2.25rem - 1lh) / 2);
+    }
+    & [data-chat-composer-footer],
+    & [data-chat-composer-actions="right"] {
+      display: contents;
+    }
+    & [data-chat-composer-footer] > .me-2 {
+      grid-area: 1 / 1;
+      margin: 0;
+      align-self: end;
+      display: flex;
+      align-items: center;
+      height: 2.25rem;
+    }
+    & [data-composer-submit-actions] {
+      grid-area: 1 / 3;
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      min-height: 2.25rem;
+    }
+    & [data-chat-composer-footer-controls] {
+      grid-area: 2 / 1 / auto / -1;
+      margin-top: 0.125rem;
+      justify-content: end;
+      color: var(--muted-foreground);
+      & button,
+      & [role="combobox"] {
+        font-size: 0.75rem;
+        font-weight: 400;
+        height: 1.625rem;
+      }
+    }
+  }
+}
+
+/* Model, effort and permissions in the row under the card, like Claude. */
+[data-chat-composer-strip-controls] {
+  color: var(--muted-foreground);
+  & button,
+  & [role="combobox"] {
+    font-size: 0.75rem;
+    font-weight: 400;
+    height: 1.625rem;
+  }
+}
+
+/* Send, Stop and their glyphs: each state fades in from slightly smaller, never popping.
+   Transitions (not keyframes) so a quick send, spin, stop sequence retargets instead of restarting. */
+.composer-primary-button {
+  transition:
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 120ms ease;
+  @starting-style {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+.composer-primary-glyph {
+  transition:
+    opacity 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-primary-button,
+  .composer-primary-glyph {
+    transition-property: opacity, background-color;
+    @starting-style {
+      scale: 1;
+    }
+  }
+}
+
+/* Melvyn's build: the row under the composer is a tray tucked under the card (rounded bottom,
+   inset sides, same outline), so it reads as one object on any background instead of a grey slab. */
+.composer-context-tray {
+  margin: -0.875rem 0.75rem 0;
+  padding: 1.125rem 0.5rem 0.25rem;
+  border: 1px solid var(--chat-composer-contrast-outline, rgb(0 0 0 / 8%));
+  border-top: 0;
+  border-radius: 0 0 0.875rem 0.875rem;
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--chat-composer-glass-surface, var(--card)) 55%, var(--background))
+      94%,
+    transparent
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 35%);
+
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    background: color-mix(in srgb, var(--chat-composer-glass-surface, var(--card)) 55%, var(--background));
+  }
+}
