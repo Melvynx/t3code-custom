@@ -81,9 +81,19 @@ restore() { git reset -q --hard "$before"; pnpm install >/dev/null 2>&1 || true;
 log "install and build"
 if ! pnpm install >/dev/null 2>&1; then [[ "$target" != "$base" ]] && restore; fail "pnpm install"; fi
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then git commit -qam "Refresh lockfile for $target"; fi
-if ! pnpm --filter @t3tools/web build >"$cache/build.log" 2>&1; then [[ "$target" != "$base" ]] && restore; fail "build web ($cache/build.log)"; fi
-if ! (cd apps/web && pnpm exec vp test run --project unit src/components/chat/MessagesTimeline.logic.test.ts) >"$cache/test.log" 2>&1; then
-  [[ "$target" != "$base" ]] && restore; fail "tests ($cache/test.log)"
+check() {
+  pnpm --filter @t3tools/web build >"$cache/build.log" 2>&1 &&
+    (cd apps/web && pnpm exec vp test run --project unit src/components/chat/MessagesTimeline.logic.test.ts) >"$cache/test.log" 2>&1
+}
+if ! check; then
+  if [[ "$target" == "$base" ]]; then fail "build ou tests ($cache/build.log, $cache/test.log)"; fi
+  log "build or tests failed after the rebase, asking Claude to fix"
+  claude -p --dangerously-skip-permissions --model claude-opus-5-5 "You are in $repo on branch melvyn, just rebased from $base onto upstream $target. \
+The web build or its tests now fail: build log $cache/build.log, test log $cache/test.log. Fix the cause with the smallest change that keeps both upstream's new code \
+and Melvyn's customisations (read melvyn/README.md), check with \`pnpm --filter @t3tools/web build\`, then commit with message 'Fix build on $target'. \
+Never push, never touch /Applications, never edit files under melvyn/." || true
+  [[ -z "$(git status --porcelain --untracked-files=no)" ]] || git reset -q --hard HEAD
+  if ! check; then restore; fail "build ou tests après passage à $target ($cache/build.log)"; fi
 fi
 
 if [[ "$target" != "$base" ]]; then

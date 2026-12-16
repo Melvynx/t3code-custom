@@ -1,4 +1,7 @@
 // The UI keeps its existing import names. Saved project icons use their original catalog.
+// Any icon not mapped below falls back to Lucide, so new upstream icons never break the build.
+// Explicit exports in this file take precedence over this star export.
+export * from "lucide-react";
 export { createLucideIcon } from "lucide-react";
 export type { LucideIcon, LucideProps } from "lucide-react";
 export {
