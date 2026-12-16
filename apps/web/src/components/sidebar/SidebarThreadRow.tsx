@@ -47,6 +47,7 @@ import {
   BotIcon,
   CheckIcon,
   CircleAlertIcon,
+  ChevronRightIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   CircleDotDashedIcon,
@@ -681,6 +682,8 @@ type SidebarThreadRowProps = {
   // "outline" is a row under a thread group.
   variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
   /** Outline rows: the last row ends the group's connector line. */
+  branch?: import("./subchatTree").Branch | undefined;
+  toggleBranch?: (key: string) => void;
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
   followsGroupDrag?: boolean | undefined;
@@ -1780,23 +1783,61 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
     const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
+    // One-line rows keep Snooze in the right-click menu: hover only lays Settle over the time,
+    // so nothing on the line moves.
+    const showSnoozeButton = false;
     return (
       <li
         data-thread-item={threadKey}
         data-sidebar-section={props.section}
         {...sortableRootProps}
+        {...(props.branch
+          ? {
+              style: {
+                ...sortableRootProps.style,
+                marginInlineStart: Math.min(props.branch.depth * 18, 108),
+              },
+            }
+          : {})}
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none",
-          !outline && skipOffscreenClassName,
+          !outline && !props.branch && skipOffscreenClassName,
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
-          outline && "relative",
+          (outline || props.branch) && "relative",
         )}
       >
-        {outline && props.dragInGroup !== false ? (
+        {props.branch ? (
+          <>
+            {props.branch.depth > 0 && (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute top-0 bottom-1/2 w-2 rounded-bl-md border-b border-l border-current opacity-25"
+                style={{ left: -10 }}
+              />
+            )}
+            {props.branch.hasChildren && (
+              <button
+                type="button"
+                aria-label={thread.title}
+                aria-expanded={!props.branch.collapsed}
+                className="absolute start-0 top-1/2 z-10 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded hover:bg-sidebar-row-hover"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  props.toggleBranch?.(threadKey);
+                }}
+              >
+                <ChevronRightIcon
+                  className={cn("size-3.5", !props.branch.collapsed && "rotate-90")}
+                />
+              </button>
+            )}
+          </>
+        ) : outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
           <span
@@ -1887,6 +1928,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
+            {/* One-line rows show the provider's logo too, so the model is visible without hovering. */}
+            {multiline || outline || !shows("agents") ? null : (
+              <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center">
+                {providerIcon}
+              </span>
+            )}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -1951,15 +1998,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     />
                   ) : inFolder && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
-                    // Outline rows keep the room for the title and show the icon alone.
+                    // The colored icon alone names the status, so the title keeps the room and
+                    // the row doesn't shift as the label changes. The label stays for screen readers.
                     <span
+                      title={topStatus.label}
                       className={cn(
-                        "inline-flex items-center gap-1 text-xs font-medium",
+                        "inline-flex items-center text-xs font-medium",
                         topStatus.className,
                       )}
                     >
-                      <TopStatusIcon icon={topStatus.icon} className="size-3" />
-                      {outline ? null : topStatus.label}
+                      <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
+                      <span role="status" className="sr-only">
+                        {topStatus.label}
+                      </span>
                     </span>
                   ) : outline ? null : (
                     <span className="text-xs">
