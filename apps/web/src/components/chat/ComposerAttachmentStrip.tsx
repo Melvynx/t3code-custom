@@ -1,3 +1,4 @@
+import { PlusIcon } from "@phosphor-icons/react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   ChatAttachment,
@@ -15,7 +16,6 @@ import {
   FolderIcon,
   ImageIcon,
   KeyRoundIcon,
-  PaperclipIcon,
   PlayIcon,
   XIcon,
 } from "lucide-react";
@@ -865,8 +865,7 @@ export function ComposerAttachButton({
   readonly onAddSecret?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  // The clip's weight sits in its upper loop; 1px down reads as centered on the row.
-  const icon = <PaperclipIcon className="translate-y-px" />;
+  const icon = <PlusIcon className="size-5" />;
   if (onPickFolder === undefined && onAddSecret === undefined) {
     return (
       <SharedTooltipTrigger
