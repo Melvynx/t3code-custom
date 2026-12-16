@@ -6,7 +6,10 @@
 # 3. Build the app from the official release (build-app.sh) and swap it into /Applications
 #    as soon as T3 Code is closed (waits up to 12 h). The previous app is kept as a backup.
 # Any failure leaves the branch and the installed app untouched and sends a notification.
-# Usage: melvyn/upgrade.sh [--force]   (--force rebuilds and reinstalls the current base)
+# Usage: melvyn/upgrade.sh [--force | --if-stale]
+#   --force     rebuild and reinstall the current base
+#   --if-stale  do nothing if a check already ran in the last 20 h (T3 Code calls this at launch,
+#               so a Mac that was off at 16:00 still gets its daily check)
 set -euo pipefail
 
 # Run from a copy: the rebase rewrites this file while bash is still reading it.
@@ -33,6 +36,9 @@ notify() {
 }
 fail() { notify "Échec : $1 (log ~/Library/Logs/t3code-upgrade.log)"; exit 1; }
 
+stamp="$cache/last-check"
+if [[ "$force" == --if-stale && -f "$stamp" ]] && (( $(date +%s) - $(stat -f %m "$stamp") < 72000 )); then exit 0; fi
+
 if ! mkdir "$lock" 2>/dev/null; then log "already running"; exit 0; fi
 trap 'rmdir "$lock" 2>/dev/null || true' EXIT
 
@@ -45,7 +51,8 @@ latest="$(gh release list -R pingdotgg/t3code --exclude-pre-releases --exclude-d
   -q '[.[].tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0]')"
 [[ -n "$latest" ]] || fail "impossible de lire la dernière release"
 installed="v$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo 0)"
-log "base $base, latest $latest, installed $installed"
+log "base $base, latest $latest, installed $installed${force:+ ($force)}"
+touch "$stamp"
 
 newest="$(printf '%s\n%s\n' "$base" "$latest" | sort -V | tail -1)"
 if [[ "$newest" == "$base" && "$installed" == "$base" && "$force" != --force ]]; then
