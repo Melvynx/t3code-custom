@@ -1245,8 +1245,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     event.stopPropagation();
     props.onArchive(threadRef);
   };
-  // Melvyn: Archive sits left of Settle in the hover controls (shortcut ⌘⇧⌫).
-  const archiveButton = (className: string, iconClassName: string) => (
+  // Melvyn: Archive is the primary hover action (rightmost, brighter, shortcut ⌘⇧⌫); Settle is
+  // the quieter one to its left.
+  const archiveButton = (className: string, iconClassName: string, withLabel: boolean) => (
     <SharedTooltipTrigger
       side="right"
       render={
@@ -1265,15 +1266,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       }
     >
       <ArchiveIcon className={iconClassName} />
+      {withLabel ? <T>Archive</T> : null}
     </SharedTooltipTrigger>
   );
   const archiveButtonCompact = archiveButton(
-    "inline-flex cursor-pointer items-center rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground",
-    "size-3",
+    "inline-flex cursor-pointer items-center rounded-md bg-transparent px-2 text-xs text-foreground/85 hover:text-foreground",
+    "size-3.5",
+    false,
   );
   const archiveButtonWide = archiveButton(
-    "inline-flex cursor-pointer items-center rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground",
+    "-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-foreground/85 hover:text-foreground",
     "size-3.5",
+    true,
   );
   const handleActionPointerDown = (event: ReactPointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
@@ -2250,7 +2254,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         onDismissWoke={handleDismissWoke}
                       />
                     ) : null}
-                    {archiveButtonCompact}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
                         side="right"
@@ -2260,7 +2263,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             aria-label={gt`Settle thread`}
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-2 text-xs text-muted-foreground hover:text-foreground"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent ml-1 px-1.5 text-xs text-muted-foreground/60 hover:text-foreground"
                           />
                         }
                         label={
@@ -2272,6 +2275,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         <CheckIcon className="size-3" />
                       </SharedTooltipTrigger>
                     ) : null}
+                    {archiveButtonCompact}
                   </span>
                 )}
                 {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
@@ -2424,7 +2428,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         onDismissWoke={handleDismissWoke}
                       />
                     ) : null}
-                    {archiveButtonWide}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
                         side="right"
@@ -2434,7 +2437,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             aria-label={gt`Settle thread`}
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
-                            className="-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground/60 hover:text-foreground"
                           />
                         }
                         label={
@@ -2444,9 +2447,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         }
                       >
                         <CheckIcon className="size-3.5" />
-                        <T>Settle</T>
                       </SharedTooltipTrigger>
                     ) : null}
+                    {archiveButtonWide}
                   </span>
                 ) : null}
                 {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
