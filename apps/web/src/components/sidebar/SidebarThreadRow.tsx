@@ -54,6 +54,7 @@ import {
   CircleDashedIcon,
   CircleDotDashedIcon,
   ClockIcon,
+  CloudIcon,
   FolderGit2Icon,
   GitBranchIcon,
   PinIcon,
@@ -88,6 +89,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { vcsEnvironment, vcsBranchRevalidation } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";
 import { threadEnvironment } from "../../state/threads";
+import { usePrimaryEnvironmentId } from "../../state/environments";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
@@ -1612,6 +1614,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const branchName = checkoutThread.branch ? (
     <MiddleTruncate value={checkoutThread.branch} showTitle={false} />
   ) : null;
+  // Threads that run on another machine (the VPS) get a cloud before the provider logo.
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const remoteLabel =
+    primaryEnvironmentId !== null && thread.environmentId !== primaryEnvironmentId
+      ? props.environmentLabel
+      : null;
+  const remoteIcon = remoteLabel ? (
+    <SharedTooltipTrigger
+      render={
+        <span role="img" aria-label={remoteLabel} className="inline-flex shrink-0 items-center" />
+      }
+      side="top"
+      label={remoteLabel}
+    >
+      <CloudIcon aria-hidden className="size-3.5 shrink-0 text-icon-muted" />
+    </SharedTooltipTrigger>
+  ) : null;
   const providerIcon = (
     <SidebarProviderStack
       thread={thread}
@@ -2055,6 +2074,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
+            {multiline || outline ? null : remoteIcon}
             {/* One-line rows show the provider's logo too, so the model is visible without hovering. */}
             {multiline || outline || !shows("agents") ? null : (
               <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center">
@@ -2104,18 +2124,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     // Folder rows have no status line, so the status takes the time slot.
                     // The colored icon alone names the status, so the title keeps the room and
                     // the row doesn't shift as the label changes. The label stays for screen readers.
-                    <span
-                      title={topStatus.label}
-                      className={cn(
-                        "inline-flex items-center text-xs font-medium",
-                        topStatus.className,
-                      )}
+                    <SharedTooltipTrigger
+                      render={
+                        <span
+                          className={cn(
+                            "inline-flex items-center text-xs font-medium",
+                            topStatus.className,
+                          )}
+                        />
+                      }
+                      side="top"
+                      label={topStatus.label}
                     >
                       <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
                       <span role="status" className="sr-only">
                         {topStatus.label}
                       </span>
-                    </span>
+                    </SharedTooltipTrigger>
                   ) : outline ? null : (
                     <span className="text-xs">
                       <RelativeTimeLabel
