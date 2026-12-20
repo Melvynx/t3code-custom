@@ -3362,6 +3362,59 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
+  // Melvyn: shared by the context menu, the row's hover Archive button and ⌘⇧⌫.
+  const attemptArchive = useStableCallback(async (threadRef: ScopedThreadRef, title: string) => {
+    const api = readLocalApi();
+    if (!api) return;
+    if (confirmThreadArchive) {
+      const confirmed = await settlePromise(() =>
+        api.dialogs.confirm(gt`Archive thread "${{ title }}"?`),
+      );
+      if (confirmed._tag === "Failure" || !confirmed.value) return;
+    }
+    let didArchive = false;
+    const result = await archiveThread(threadRef, {
+      onArchived: () => {
+        didArchive = true;
+      },
+    });
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: didArchive
+            ? gt`Thread archived, but navigation failed`
+            : gt`Failed to archive thread`,
+          description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+        }),
+      );
+    }
+  });
+  const attemptArchiveFromRow = useStableCallback((threadRef: ScopedThreadRef) => {
+    const thread = readThreadShell(threadRef);
+    if (!thread) return;
+    void attemptArchive(threadRef, thread.title);
+  });
+  // Melvyn: ⌘⇧⌫ archives the open thread. Handled here because the installed server only
+  // accepts upstream keybinding commands.
+  const handleArchiveShortcut = useStableCallback((event: KeyboardEvent) => {
+    if (event.key !== "Backspace" || !event.shiftKey || event.altKey) return;
+    if (!(isMacPlatform(navigator.platform) ? event.metaKey && !event.ctrlKey : event.ctrlKey))
+      return;
+    if (event.repeat || routeThreadRef === null) return;
+    if (event.target instanceof Element && event.target.closest(".xterm")) return;
+    const thread = readThreadShell(routeThreadRef);
+    if (!thread) return;
+    event.preventDefault();
+    void attemptArchive(routeThreadRef, thread.title);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the window keydown listener for ⌘⇧⌫ while the sidebar is mounted
+  useEffect(() => {
+    window.addEventListener("keydown", handleArchiveShortcut, true);
+    return () => window.removeEventListener("keydown", handleArchiveShortcut, true);
+  }, [handleArchiveShortcut]);
+
   const handleThreadContextMenu = useStableCallback(
     (
       threadRef: ScopedThreadRef,
@@ -3578,31 +3631,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             copyThreadIdToClipboard(thread.id, { threadId: thread.id });
             return;
           case "archive": {
-            if (confirmThreadArchive) {
-              const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(gt`Archive thread "${{ title: thread.title }}"?`),
-              );
-              if (confirmed._tag === "Failure" || !confirmed.value) return;
-            }
-            let didArchive = false;
-            const result = await archiveThread(threadRef, {
-              onArchived: () => {
-                didArchive = true;
-              },
-            });
-            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-              const error = squashAtomCommandFailure(result);
-              toastManager.add(
-                stackedThreadToast({
-                  type: "error",
-                  title: didArchive
-                    ? gt`Thread archived, but navigation failed`
-                    : gt`Failed to archive thread`,
-                  description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
-                }),
-              );
-              return;
-            }
+            await attemptArchive(threadRef, thread.title);
             return;
           }
           case "delete": {
@@ -4206,6 +4235,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
                           onContextMenu={handleThreadContextMenu}
                           onSettle={attemptSettleStable}
+                          onArchive={attemptArchiveFromRow}
                           onActionSweepStart={startActionSweep}
                           onUnsettle={attemptUnsettle}
                           onSnooze={attemptSnooze}
