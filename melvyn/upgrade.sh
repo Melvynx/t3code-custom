@@ -10,6 +10,7 @@
 #   --force     rebuild and reinstall the current base
 #   --if-stale  do nothing if a check already ran in the last 20 h (T3 Code calls this at launch,
 #               so a Mac that was off at 16:00 still gets its daily check)
+# Melvyn's own job: it rebases, pushes to his repo and lets Claude edit without asking. Use install.sh instead.
 set -euo pipefail
 
 # Run from a copy: the rebase rewrites this file while bash is still reading it.
@@ -109,7 +110,7 @@ if [[ "$target" != "$base" ]]; then
 fi
 
 log "build app $target"
-"$repo/melvyn/build-app.sh" "$target" "$staged" || fail "build de l'app $target"
+T3_LAUNCH_CHECK=1 "$repo/melvyn/build-app.sh" "$target" "$staged" || fail "build de l'app $target"
 
 waited=0
 while pgrep -f "$app/Contents/MacOS/" >/dev/null; do
