@@ -22,8 +22,11 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/t3-build.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 echo "download $tag"
-gh release download "$tag" -R pingdotgg/t3code -p "T3-Code-${version}-arm64.zip" -D "$work"
-ditto -x -k "$work/T3-Code-${version}-arm64.zip" "$work/unzipped"
+arch="$(uname -m)"
+[[ "$arch" == arm64 ]] || arch=x64
+curl -fL --retry 3 --progress-bar -o "$work/app.zip" \
+  "https://github.com/pingdotgg/t3code/releases/download/$tag/T3-Code-${version}-${arch}.zip"
+ditto -x -k "$work/app.zip" "$work/unzipped"
 src="$(find "$work/unzipped" -maxdepth 1 -name '*.app' | head -1)"
 [[ -n "$src" ]] || { echo "no .app in the release zip" >&2; exit 1; }
 
@@ -45,7 +48,6 @@ cp -R "$client" "$res/app/apps/server/dist/client"
 plist="$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy \
   -c "Set :CFBundleIdentifier dev.melvynx.t3code" \
-  -c "Set :CFBundleName T3 Code" \
   -c "Set :CFBundleDisplayName T3 Code" \
   "$plist"
 /usr/libexec/PlistBuddy -c "Delete :ElectronAsarIntegrity" "$plist" 2>/dev/null || true

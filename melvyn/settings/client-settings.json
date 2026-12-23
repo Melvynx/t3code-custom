@@ -1,0 +1,22 @@
+{
+  "boringSidebarEnabled": true,
+  "boringSidebarMultilineRows": false,
+  "sidebarProjectGroupingMode": "repository",
+  "sidebarProjectSortOrder": "updated_at",
+  "sidebarThreadSortOrder": "updated_at",
+  "followUpBehavior": "queue",
+  "toolCallVisibility": "showAll",
+  "browserLinkTarget": "app",
+  "browserSearchEngine": "duckduckgo",
+  "confirmQuit": "hold",
+  "confirmThreadArchive": false,
+  "threadDetailsItems": {
+    "machineLoad": true,
+    "context": true,
+    "usage": true,
+    "tasks": true,
+    "repositories": true,
+    "branch": false,
+    "workspace": false
+  }
+}

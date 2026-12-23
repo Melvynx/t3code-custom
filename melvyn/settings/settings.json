@@ -1,0 +1,8 @@
+{
+  "defaultTheme": "claude-code",
+  "defaultThemeSetAt": "__NOW__",
+  "defaultAppearance": "dark",
+  "defaultAppearanceSetAt": "__NOW__",
+  "threadGroupsEnabled": true,
+  "idleCompaction": "onReturn"
+}
