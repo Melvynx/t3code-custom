@@ -27,7 +27,8 @@ want="$(node -p 'require("./package.json").packageManager')"
 if command -v pnpm >/dev/null; then pnpm=(pnpm); else pnpm=(npx -y "$want"); fi
 
 echo "1/4 dependencies"
-"${pnpm[@]}" install --frozen-lockfile
+# Only the web interface and what it needs, not the mobile app.
+"${pnpm[@]}" install --frozen-lockfile --filter . --filter "@t3tools/web..."
 echo "2/4 interface"
 "${pnpm[@]}" --filter @t3tools/web build
 echo "3/4 app"
