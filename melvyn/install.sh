@@ -21,6 +21,8 @@ running() { pgrep -f "$app/Contents/MacOS/" >/dev/null; }
 ! running || die "quit T3 Code Melvyn first, then run this again"
 
 cd "$repo"
+# Without this, Corepack waits for a "y" that an agent never sees.
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=true
 want="$(node -p 'require("./package.json").packageManager')"
 if command -v pnpm >/dev/null; then pnpm=(pnpm); else pnpm=(npx -y "$want"); fi
 
