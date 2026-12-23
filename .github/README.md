@@ -22,7 +22,7 @@ Installe le T3 Code de Melvyn sur mon Mac.
 1. Vérifie que je suis sur macOS, que Git est installé et que Node.js est en version 22 ou plus. S'il manque quelque chose, dis-moi quoi et demande-moi avant de l'installer.
 2. Clone https://github.com/Melvynx/t3code-custom dans ~/t3code-melvyn avec `git clone --depth 1`. Si le dossier existe déjà, ne supprime rien : regarde ce que c'est et demande-moi.
 3. Lis melvyn/README.md et melvyn/install.sh, puis résume-moi en 3 lignes ce que le script va faire.
-4. Lance `melvyn/install.sh` depuis le dossier cloné. L'installation peut dépasser 10 minutes : laisse-la finir. En cas d'erreur, corrige la cause sur ma machine, sans toucher à mon T3 Code officiel ni à ~/.t3.
+4. Lance `melvyn/install.sh` depuis le dossier cloné. L'installation prend plusieurs minutes : laisse-la finir. En cas d'erreur, corrige la cause sur ma machine, sans toucher à mon T3 Code officiel ni à ~/.t3.
 5. Ouvre « T3 Code Melvyn » dans Applications et guide-moi pour connecter Claude ou Codex.
 6. Vérifie avec moi que le thème sombre est actif et que `/sous-chat` apparaît quand je tape `/`.
 
