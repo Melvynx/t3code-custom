@@ -39,12 +39,26 @@ const LAUNCH_CHECK =
   }
 } catch {}`;
 
+// Own taskbar and notification identity on Windows, where the bundle ID of build-app.sh does not exist.
+const WINDOWS_IDENTITY =
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- The app is patched on the PC it runs on.
+  process.platform !== "win32"
+    ? ""
+    : `process.env.T3CODE_DESKTOP_APP_USER_MODEL_ID = 'dev.melvynx.t3code';
+require("./windows.cjs");`;
+if (WINDOWS_IDENTITY)
+  NodeFS.copyFileSync(
+    NodePath.join(here, "desktop/windows.cjs"),
+    NodePath.join(dir, "windows.cjs"),
+  );
+
 // Own userdata folder and no auto-update, set before anything else loads.
 patch("boot.cjs", (text) =>
   [
     "process.env.T3CODE_HOME = require('node:path').join(require('node:os').homedir(), '.t3-personal');",
     "process.env.T3CODE_DISABLE_AUTO_UPDATE = 'true';",
     'require("./relations.cjs");',
+    WINDOWS_IDENTITY,
     LAUNCH_CHECK,
     text,
   ].join("\n"),

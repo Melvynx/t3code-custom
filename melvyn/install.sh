@@ -14,7 +14,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/.." && pwd)"
 source "$here/lib.sh"
 
-[[ "$(uname -s)" == Darwin ]] || die "the app build is macOS only. Elsewhere, install the official T3 Code and import melvyn/themes/claude-code.json."
+[[ "$(uname -s)" == Darwin ]] || die "this script is macOS only. On Windows, run: node melvyn/install-windows.mjs. On Linux, install the official T3 Code and import melvyn/themes/claude-code.json."
 
 need_gb() { (( $(free_gb) >= $1 )) || die "$1 GB of free disk space are needed, this Mac has $(free_gb) GB"; }
 
