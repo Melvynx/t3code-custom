@@ -885,8 +885,9 @@ type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
+  // "status" is a one-line row under a status section, led by its project's icon;
   // "outline" is a row under a thread group.
-  variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
+  variant: "card" | "slim" | "folder" | "folder-multiline" | "status" | "outline";
   /** Outline rows: the last row ends the group's connector line. */
   branch?: import("./subchatTree").Branch | undefined;
   toggleBranch?: (key: string) => void;
@@ -1939,7 +1940,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   if (variant !== "card") {
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
-    const inFolder = variant === "folder" || multiline;
+    const inStatus = variant === "status";
+    const inFolder = variant === "folder" || inStatus || multiline;
+    // A sub-chat hangs from its parent's row, which already shows the project.
+    const leadsWithProject = inStatus && !props.branch?.depth;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -2011,7 +2015,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 type="button"
                 aria-label={thread.title}
                 aria-expanded={!props.branch.collapsed}
-                className="absolute start-0 top-1/2 z-10 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded hover:bg-sidebar-row-hover"
+                className={cn(
+                  "absolute start-0 top-1/2 z-10 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded",
+                  // Beside the project icon, the chevron fits the row's inset and the icon toggles too.
+                  leadsWithProject ? "w-7 justify-start" : "hover:bg-sidebar-row-hover",
+                )}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -2019,7 +2027,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 }}
               >
                 <ChevronRightIcon
-                  className={cn("size-3.5", !props.branch.collapsed && "rotate-90")}
+                  className={cn(
+                    leadsWithProject ? "size-2.5" : "size-3.5",
+                    !props.branch.collapsed && "rotate-90",
+                  )}
                 />
               </button>
             )}
@@ -2069,7 +2080,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : inFolder && !leadsWithProject && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2083,11 +2094,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
-            {inFolder ? null : (
+            {inFolder && !leadsWithProject ? null : (
               <span
                 className={cn(
                   "flex shrink-0 items-center transition-opacity",
-                  (!props.isActive || variantAction === "unsettle") &&
+                  inStatus && "w-4",
+                  !inStatus &&
+                    (!props.isActive || variantAction === "unsettle") &&
                     DIMMED_PROJECT_ICON_CLASS_NAME,
                 )}
               >

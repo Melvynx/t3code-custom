@@ -10,13 +10,16 @@ declare global {
   }
 }
 
-export function useSubchatTree(groups: ReadonlyMap<string, Group>, route: string | null) {
+const keyOf = (thread: EnvironmentThreadShell) =>
+  scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+
+/** Which thread created which, for the threads in 🎛 groups. Null outside the desktop app. */
+export function useSubchatLinks(threads: readonly EnvironmentThreadShell[]) {
   const [links, setLinks] = useState<Relations | null>(null);
-  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
-  const candidates = [...groups.entries()].filter(([, g]) => g.group.name.startsWith("🎛"));
   const signature = JSON.stringify(
-    candidates.map(([id, g]) => [id, g.members.map((t) => t.id).sort()]),
+    threads.flatMap((t) => (t.group?.name.startsWith("🎛") ? [`${t.group.id}:${t.id}`] : [])).sort(),
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the links from the desktop app over IPC again when the 🎛 groups change
   useEffect(() => {
     if (!window.subchatTree || signature === "[]") return;
     let stale = false;
@@ -32,6 +35,39 @@ export function useSubchatTree(groups: ReadonlyMap<string, Group>, route: string
       stale = true;
     };
   }, [signature]);
+  return links;
+}
+
+/** Each sub-chat's parent by key, among threads of one group on this machine. */
+export function subchatParents(
+  threads: readonly EnvironmentThreadShell[],
+  links: Relations | null,
+): Map<string, string> {
+  const parents = new Map<string, string>();
+  if (!links) return parents;
+  const creator = new Map(links.edges.map((edge) => [edge.child, edge.parent]));
+  const byId = new Map<string, EnvironmentThreadShell>();
+  const mixedGroups = new Set<string>();
+  for (const thread of threads) {
+    if (!thread.group?.name.startsWith("🎛")) continue;
+    if (thread.environmentId === links.environment) byId.set(thread.id, thread);
+    else mixedGroups.add(thread.group.id);
+  }
+  for (const thread of byId.values()) {
+    const parent = byId.get(creator.get(thread.id) ?? "");
+    if (parent && parent.group?.id === thread.group?.id && !mixedGroups.has(parent.group!.id))
+      parents.set(keyOf(thread), keyOf(parent));
+  }
+  return parents;
+}
+
+export function useSubchatTree(
+  groups: ReadonlyMap<string, Group>,
+  route: string | null,
+  links: Relations | null,
+) {
+  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
+  const candidates = [...groups.entries()].filter(([, g]) => g.group.name.startsWith("🎛"));
   const rows = new Map<string, Branch>();
   const order = new Map<string, string[]>();
   const parentOf = new Map<string, string>();
@@ -72,16 +108,13 @@ export function useSubchatTree(groups: ReadonlyMap<string, Group>, route: string
     ancestors.add(nextParent);
     nextParent = parentOf.get(nextParent);
   }
-  const path = JSON.stringify([...ancestors]);
-  useEffect(() => {
-    setClosed((prev) => {
-      const open: string[] = JSON.parse(path);
-      if (!open.some((k) => prev.has(k))) return prev;
-      const next = new Set(prev);
-      for (const key of open) next.delete(key);
-      return next;
-    });
-  }, [route, path]);
+  const reveal = JSON.stringify([route, ...ancestors]);
+  const [revealed, setRevealed] = useState(reveal);
+  if (revealed !== reveal) {
+    setRevealed(reveal);
+    if ([...ancestors].some((key) => closed.has(key)))
+      setClosed(new Set([...closed].filter((key) => !ancestors.has(key))));
+  }
   return {
     rows,
     order,

@@ -1512,6 +1512,127 @@ describe("sidebar thread group collapse", () => {
   });
 });
 
+describe("sidebar status view", () => {
+  it("lists threads by status with their project's icon, and keeps an opened Done thread in place", async () => {
+    using stack = new DisposableStack();
+    // The menu needs its real layout, or it opens under the rows and takes no clicks.
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+    for (const key of ["t3.sidebar.view", "t3.sidebar.statusCollapsed"]) {
+      window.localStorage.removeItem(key);
+      stack.defer(() => window.localStorage.removeItem(key));
+    }
+
+    const projects = [project("brain"), project("video")];
+    const thread = (
+      id: string,
+      projectIndex: number,
+      overrides: Partial<EnvironmentThreadShell>,
+    ) => ({
+      ...makeThreadFixture({
+        environmentId: projects[projectIndex]!.environmentId,
+        id: ThreadId.make(id),
+        projectId: projects[projectIndex]!.id,
+        title: id,
+      }),
+      lastVisitedAt: "2026-01-01T10:00:00.000Z",
+      ...overrides,
+    });
+    const finished = (completedAt: string) =>
+      ({ latestRun: { status: "completed", completedAt } }) as Partial<EnvironmentThreadShell>;
+    const threads = [
+      thread("Runs", 0, {
+        runtime: { status: "running" },
+      } as Partial<EnvironmentThreadShell>),
+      thread("Read", 1, finished("2026-01-01T09:00:00.000Z")),
+      thread("Finished", 0, finished("2026-01-01T11:00:00.000Z")),
+      thread("Asks", 1, { hasPendingUserInput: true }),
+    ];
+    vi.mocked(useProjects).mockReturnValue(projects);
+    vi.mocked(useServerConfigs).mockReturnValue(new Map());
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: null,
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    // A fresh element each time, or React skips the render and never reads the new mocks.
+    const sidebar = () => (
+      <SidebarProvider>
+        <div className="flex w-72 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>
+    );
+    await using screen = await render(sidebar());
+    const rows = () =>
+      [
+        ...screen.container.querySelectorAll<HTMLElement>(
+          '[data-sidebar-row^="status:"], [data-testid="sidebar-row-folder"]',
+        ),
+      ].map((row) => row.dataset.sidebarRow!.replace(/^.*:/, ""));
+
+    await expect.element(screen.getByTestId("sidebar-project-folder").first()).toBeVisible();
+    // The option lives in the filter menu, which closes to show the result.
+    const toggleStatusView = async () => {
+      await userEvent.click(screen.getByRole("combobox", { name: "Projects" }));
+      await userEvent.click(page.getByRole("button", { name: "Group by status" }));
+      await vi.waitFor(() =>
+        expect(page.getByRole("button", { name: "Group by status" }).query()).toBeNull(),
+      );
+    };
+    await toggleStatusView();
+    await vi.waitFor(() =>
+      expect(rows()).toEqual([
+        "request",
+        "Asks",
+        "done",
+        "Finished",
+        "review",
+        "Read",
+        "working",
+        "Runs",
+      ]),
+    );
+    expect(screen.container.querySelector('[data-testid="sidebar-project-folder"]')).toBeNull();
+
+    // Opening the finished thread marks it read, but its row must not leave Done yet.
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(threads[2]!.environmentId, threads[2]!.id),
+    });
+    await screen.rerender(sidebar());
+    vi.mocked(useQuietThreadShells).mockReturnValue(
+      threads.map((entry) =>
+        entry.id === "Finished" ? { ...entry, lastVisitedAt: "2026-01-01T12:00:00.000Z" } : entry,
+      ),
+    );
+    await screen.rerender(sidebar());
+    const finishedRow = () =>
+      screen.container.querySelector<HTMLElement>('[data-sidebar-row$=":Finished"]');
+    expect(finishedRow()?.getAttribute("aria-current")).toBe("page");
+    expect(rows().slice(2, 4)).toEqual(["done", "Finished"]);
+
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    await screen.rerender(sidebar());
+    await vi.waitFor(() => expect(rows()).not.toContain("done"));
+    expect(rows().slice(2, 5)).toEqual(expect.arrayContaining(["review", "Read", "Finished"]));
+
+    await toggleStatusView();
+    await expect.element(screen.getByTestId("sidebar-project-folder").first()).toBeVisible();
+  });
+});
+
 describe("sidebar thread hover card", () => {
   it("lays a right-to-left machine name out right to left", async () => {
     using stack = new DisposableStack();

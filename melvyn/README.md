@@ -6,7 +6,7 @@ The `melvyn` branch is upstream [pingdotgg/t3code](https://github.com/pingdotgg/
 
 - Composer: add, input and send on one row (76 px instead of 112), model, effort and permissions in the row under the card, permissions always visible.
 - Row under the composer: a tray tucked under the card (`.composer-context-tray` in `apps/web/src/index.css`).
-- Sidebar: one line per thread, provider logo, icon-only colored status, only Archive on hover, nested sub-chats (`sidebar/subchatTree.ts`), empty projects hidden by default.
+- Sidebar: one line per thread, provider logo, icon-only colored status, only Archive on hover, nested sub-chats (`sidebar/subchatTree.ts`), empty projects hidden by default. "Group by status" in the filter menu replaces the project folders with status sections: Requests, Done, Review, Working (`sidebar/sidebarStatusSections.ts`).
 - Icons: Phosphor in place of Lucide through the `t3-interface-icons` Vite alias (`src/lib/interfaceIcons.ts`).
 - Timeline: image reads rendered inline and clickable.
 

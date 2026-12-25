@@ -51,6 +51,12 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
+import {
+  previewSidebarStatusThreads,
+  resolveSidebarStatusSections,
+  sidebarStatusRoot,
+} from "./sidebar/sidebarStatusSections";
+import type { ThreadListRowStatusInput as SidebarStatusThread } from "@t3tools/client-runtime/state/thread-status";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
 
@@ -1068,6 +1074,86 @@ describe("groupSidebarThreadsByProject", () => {
       { projectKey: "t3code", threads: ["a", "b"] },
       { projectKey: "fleet", threads: [] },
     ]);
+  });
+});
+
+describe("resolveSidebarStatusSections", () => {
+  const visited = "2026-12-25T10:00:00.000Z";
+  const thread = (id: string, overrides: Partial<SidebarStatusThread> = {}) => ({
+    id,
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    pendingSubagentRequest: null,
+    runtime: null,
+    blockedOnThreadWait: false,
+    latestRun: null,
+    lastVisitedAt: visited,
+    ...overrides,
+  });
+  const completed = (completedAt: string) =>
+    ({ status: "completed", completedAt }) as SidebarStatusThread["latestRun"];
+  const runtime = (status: string) => ({ status }) as SidebarStatusThread["runtime"];
+  const sectionsOf = (
+    threads: Array<ReturnType<typeof thread>>,
+    parents: ReadonlyMap<string, string> = new Map(),
+  ) => Object.fromEntries(resolveSidebarStatusSections(threads, (t) => t.id, parents));
+
+  it("splits threads into requests, unread results, read results and running work", () => {
+    expect(
+      sectionsOf([
+        thread("asks", { hasPendingUserInput: true, runtime: runtime("running") }),
+        thread("failed", {
+          runtime: runtime("failed"),
+          latestRun: {
+            status: "failed",
+            completedAt: "2026-12-25T11:00:00.000Z",
+          } as SidebarStatusThread["latestRun"],
+        }),
+        thread("unread", { latestRun: completed("2026-12-25T11:00:00.000Z") }),
+        thread("read", { latestRun: completed("2026-12-25T09:00:00.000Z") }),
+        thread("runs", { runtime: runtime("running") }),
+        thread("waits", { runtime: runtime("idle") }),
+      ]),
+    ).toEqual({
+      asks: "request",
+      failed: "request",
+      unread: "done",
+      read: "review",
+      runs: "working",
+      waits: "working",
+    });
+  });
+
+  it("lists a sub-chat with its parent, and lets it raise a request or a parent that is read", () => {
+    const parents = new Map([["child", "parent"]]);
+    const working = { runtime: runtime("running") };
+    const unread = { latestRun: completed("2026-12-25T11:00:00.000Z") };
+    const both = (section: string) => ({ parent: section, child: section });
+    const tree = (parent: Partial<SidebarStatusThread>, child: Partial<SidebarStatusThread>) =>
+      sectionsOf([thread("parent", parent), thread("child", child)], parents);
+
+    expect(tree(working, unread)).toEqual(both("working"));
+    expect(tree(unread, working)).toEqual(both("done"));
+    expect(tree({}, working)).toEqual(both("working"));
+    expect(tree({}, unread)).toEqual(both("done"));
+    expect(tree(working, { hasPendingApprovals: true })).toEqual(both("request"));
+  });
+
+  it("sorts threads on their own when neither started the other", () => {
+    expect(
+      sectionsOf([
+        thread("finished", { latestRun: completed("2026-12-25T11:00:00.000Z") }),
+        thread("runs", { runtime: runtime("running") }),
+      ]),
+    ).toEqual({ finished: "done", runs: "working" });
+  });
+
+  it("does not cut a sub-chat tree in the preview", () => {
+    const parents = new Map([["child", "parent"]]);
+    const preview = previewSidebarStatusThreads(["a", "parent", "b", "child"], 2, (key) =>
+      sidebarStatusRoot(key, parents),
+    );
+    expect(preview).toEqual({ shown: ["a", "parent", "child"], hidden: ["b"] });
   });
 });
 

@@ -22,6 +22,7 @@ import { shortcutLabelForCommand } from "~/keybindings";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { textDirection } from "~/textDirection";
 import { SidebarEnvironmentFilter } from "./SidebarEnvironmentFilter";
+import { SidebarStatusViewOption } from "./SidebarStatusView";
 import { ProjectRowActions } from "../ProjectComboboxRow";
 import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -76,6 +77,9 @@ export interface SidebarProjectScopeMenuProps {
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly environmentMachineById: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
   readonly keybindings: ResolvedKeybindingsConfig;
+  /** Whether threads group by status instead of project. Null when the sidebar has one flat list. */
+  readonly statusView: boolean | null;
+  readonly onChangeStatusView: (statusView: boolean) => void;
   readonly onSetProjectScopeKeys: (keys: readonly string[]) => void;
   readonly onToggleProjectScopeKey: (key: string) => void;
   readonly onOpenProjectSettings: (projectGroup: SidebarProjectSnapshot) => void;
@@ -97,6 +101,8 @@ export function SidebarProjectScopeMenu({
   primaryEnvironmentId,
   environmentMachineById,
   keybindings,
+  statusView,
+  onChangeStatusView,
   onSetProjectScopeKeys,
   onToggleProjectScopeKey,
   onOpenProjectSettings,
@@ -319,7 +325,7 @@ export function SidebarProjectScopeMenu({
       </ComboboxTrigger>
       {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
       <ComboboxPopup
-        maxHeight={showEnvironmentFilter ? "available" : "default"}
+        maxHeight={showEnvironmentFilter || statusView !== null ? "available" : "default"}
         aria-label={gt`Projects`}
         align="start"
         collisionAvoidance={{ side: "flip", align: "shift" }}
@@ -477,6 +483,16 @@ export function SidebarProjectScopeMenu({
             );
           }}
         />
+        {statusView === null ? null : (
+          <SidebarStatusViewOption
+            checked={statusView}
+            onChange={(next) => {
+              // The menu covers the list, so it closes to show the new grouping.
+              dispatchMenu({ type: "open-changed", open: false });
+              onChangeStatusView(next);
+            }}
+          />
+        )}
         {showEnvironmentFilter ? (
           <SidebarEnvironmentFilter
             label={environmentLabel}
