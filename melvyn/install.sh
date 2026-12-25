@@ -14,7 +14,7 @@ data="$HOME/.t3-personal/userdata"
 backups="$HOME/Library/Caches/t3code-custom/backups"
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-[[ "$(uname -s)" == Darwin ]] || die "the app build is macOS only. Elsewhere, install the official T3 Code and import melvyn/themes/claude-code.json."
+[[ "$(uname -s)" == Darwin ]] || die "this script is macOS only. On Windows, run: node melvyn/install-windows.mjs. On Linux, install the official T3 Code and import melvyn/themes/claude-code.json."
 command -v node >/dev/null || die "Node.js 22 or newer is required: https://nodejs.org"
 (( $(node -p 'process.versions.node.split(".")[0]') >= 22 )) || die "Node.js 22 or newer is required, found $(node -v)"
 running() { pgrep -f "$app/Contents/MacOS/" >/dev/null; }
