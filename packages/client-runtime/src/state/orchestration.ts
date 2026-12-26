@@ -35,6 +35,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as ManagedRelayDpopSigner from "../relay/managedRelay.ts";
 import { EnvironmentRpcUnavailableError, request } from "../rpc/client.ts";
 import type { EnvironmentShellState } from "./shell.ts";
+import { fetchEnvironmentBoundedThreadSnapshot } from "./boundedThreadSnapshotHttp.ts";
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
 
 export function createOrchestrationEnvironmentAtoms<R, E>(
@@ -143,6 +144,42 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
             RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
           ),
         });
+      }),
+    }),
+    /** The text of a thread's latest assistant message, or null when its latest turn has none. */
+    threadLastReply: createEnvironmentCommand(runtime, {
+      label: "environment-data:orchestration:thread-last-reply",
+      execute: Effect.fn("orchestration.threadLastReply")(function* (input: {
+        readonly threadId: ThreadId;
+      }) {
+        const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+        const prepared = yield* SubscriptionRef.get(supervisor.prepared);
+        if (Option.isNone(prepared)) {
+          return yield* new EnvironmentRpcUnavailableError({
+            environmentId: supervisor.target.environmentId,
+            ...translatableMessage(msg("The source environment is not connected.")),
+          });
+        }
+        const { projection } = yield* fetchEnvironmentBoundedThreadSnapshot({
+          prepared: prepared.value,
+          threadId: input.threadId,
+          signer: yield* Effect.serviceOption(ManagedRelayDpopSigner.ManagedRelayDpopSigner),
+          remoteAuthorization: yield* Effect.serviceOption(
+            RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+          ),
+        });
+        return (
+          projection.messages.reduce<(typeof projection.messages)[number] | null>(
+            (latest, message) =>
+              message.role === "assistant" &&
+              message.text.trim() !== "" &&
+              (latest === null ||
+                message.createdAt.epochMilliseconds >= latest.createdAt.epochMilliseconds)
+                ? message
+                : latest,
+            null,
+          )?.text ?? null
+        );
       }),
     }),
     v2: {

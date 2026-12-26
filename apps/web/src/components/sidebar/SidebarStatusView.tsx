@@ -53,11 +53,13 @@ export function SidebarStatusSectionHeader(props: {
         accessory={<span className="font-normal tabular-nums">{props.count}</span>}
       >
         {section === "request"
-          ? gt({ context: "sidebar section: threads that need the user" })`Requests`
-          : section === "done"
-            ? gt({ context: "sidebar section: finished threads not opened yet" })`Done`
-            : section === "review"
-              ? gt({ context: "sidebar section: finished threads already opened" })`Review`
+          ? gt({
+              context: "sidebar section: threads where the agent asks the user something",
+            })`Asking`
+          : section === "review"
+            ? gt({ context: "sidebar section: finished threads not opened yet" })`Review`
+            : section === "done"
+              ? gt({ context: "sidebar section: finished threads already opened" })`Done`
               : gt({ context: "sidebar section" })`Working`}
       </CollapsibleSectionHeader>
     </li>

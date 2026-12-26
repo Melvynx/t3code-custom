@@ -1513,7 +1513,7 @@ describe("sidebar thread group collapse", () => {
 });
 
 describe("sidebar status view", () => {
-  it("lists threads by status with their project's icon, and keeps an opened Done thread in place", async () => {
+  it("lists threads by status with their project's icon, and keeps an opened Review thread in place", async () => {
     using stack = new DisposableStack();
     // The menu needs its real layout, or it opens under the rows and takes no clicks.
     const style = document.createElement("style");
@@ -1596,9 +1596,9 @@ describe("sidebar status view", () => {
       expect(rows()).toEqual([
         "request",
         "Asks",
-        "done",
-        "Finished",
         "review",
+        "Finished",
+        "done",
         "Read",
         "working",
         "Runs",
@@ -1606,7 +1606,7 @@ describe("sidebar status view", () => {
     );
     expect(screen.container.querySelector('[data-testid="sidebar-project-folder"]')).toBeNull();
 
-    // Opening the finished thread marks it read, but its row must not leave Done yet.
+    // Opening the finished thread marks it read, but its row must not leave Review yet.
     vi.mocked(useThreadRouteTarget).mockReturnValue({
       kind: "server",
       threadRef: scopeThreadRef(threads[2]!.environmentId, threads[2]!.id),
@@ -1621,12 +1621,12 @@ describe("sidebar status view", () => {
     const finishedRow = () =>
       screen.container.querySelector<HTMLElement>('[data-sidebar-row$=":Finished"]');
     expect(finishedRow()?.getAttribute("aria-current")).toBe("page");
-    expect(rows().slice(2, 4)).toEqual(["done", "Finished"]);
+    expect(rows().slice(2, 4)).toEqual(["review", "Finished"]);
 
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);
     await screen.rerender(sidebar());
-    await vi.waitFor(() => expect(rows()).not.toContain("done"));
-    expect(rows().slice(2, 5)).toEqual(expect.arrayContaining(["review", "Read", "Finished"]));
+    await vi.waitFor(() => expect(rows()).not.toContain("review"));
+    expect(rows().slice(2, 5)).toEqual(expect.arrayContaining(["done", "Read", "Finished"]));
 
     await toggleStatusView();
     await expect.element(screen.getByTestId("sidebar-project-folder").first()).toBeVisible();

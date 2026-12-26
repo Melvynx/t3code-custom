@@ -1117,8 +1117,8 @@ describe("resolveSidebarStatusSections", () => {
     ).toEqual({
       asks: "request",
       failed: "request",
-      unread: "done",
-      read: "review",
+      unread: "review",
+      read: "done",
       runs: "working",
       waits: "working",
     });
@@ -1133,9 +1133,9 @@ describe("resolveSidebarStatusSections", () => {
       sectionsOf([thread("parent", parent), thread("child", child)], parents);
 
     expect(tree(working, unread)).toEqual(both("working"));
-    expect(tree(unread, working)).toEqual(both("done"));
+    expect(tree(unread, working)).toEqual(both("review"));
     expect(tree({}, working)).toEqual(both("working"));
-    expect(tree({}, unread)).toEqual(both("done"));
+    expect(tree({}, unread)).toEqual(both("review"));
     expect(tree(working, { hasPendingApprovals: true })).toEqual(both("request"));
   });
 
@@ -1145,7 +1145,28 @@ describe("resolveSidebarStatusSections", () => {
         thread("finished", { latestRun: completed("2026-12-25T11:00:00.000Z") }),
         thread("runs", { runtime: runtime("running") }),
       ]),
-    ).toEqual({ finished: "done", runs: "working" });
+    ).toEqual({ finished: "review", runs: "working" });
+  });
+
+  it("lists a finished thread whose reply asks something under requests, but not a sub-chat's", () => {
+    const threads = [
+      thread("unread", { latestRun: completed("2026-12-25T11:00:00.000Z") }),
+      thread("read", { latestRun: completed("2026-12-25T09:00:00.000Z") }),
+      thread("resumed", { runtime: runtime("running") }),
+      thread("parent"),
+      thread("child"),
+    ];
+    const asking = new Set(["unread", "read", "resumed", "child"]);
+    const parents = new Map([["child", "parent"]]);
+    expect(
+      Object.fromEntries(resolveSidebarStatusSections(threads, (t) => t.id, parents, asking)),
+    ).toEqual({
+      unread: "request",
+      read: "request",
+      resumed: "working",
+      parent: "done",
+      child: "done",
+    });
   });
 
   it("does not cut a sub-chat tree in the preview", () => {
