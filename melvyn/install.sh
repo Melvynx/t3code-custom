@@ -36,7 +36,7 @@ get_prebuilt() {
 }
 
 build() {
-  local out="$1" want
+  local out="$1"
   need_gb 3
   cd "$repo"
   echo "1/4 tools"
@@ -49,12 +49,7 @@ build() {
     echo "building it here, this takes a few minutes"
     need_gb 8
     [[ "$(git config --bool core.sparseCheckout || true)" != true ]] || git sparse-checkout disable
-    # Without this, Corepack waits for a "y" that an agent never sees.
-    export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=true
-    want="$(sed -nE 's/.*"packageManager":[[:space:]]*"([^"+]+).*/\1/p' package.json)"
-    # Only the web interface and what it needs, not the mobile app.
-    npx -y "$want" install --frozen-lockfile --filter . --filter "@t3tools/web..."
-    npx -y "$want" --filter @t3tools/web build
+    "$here/build-web.sh"
   fi
   echo "3/4 app"
   mkdir -p "$out"
