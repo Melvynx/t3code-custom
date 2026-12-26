@@ -24,9 +24,15 @@ trap 'rm -rf "$work"' EXIT
 echo "download $tag"
 arch="$(uname -m)"
 [[ "$arch" == arm64 ]] || arch=x64
-curl -fL --retry 3 --progress-bar -o "$work/app.zip" \
-  "https://github.com/pingdotgg/t3code/releases/download/$tag/T3-Code-${version}-${arch}.zip"
-ditto -x -k "$work/app.zip" "$work/unzipped"
+name="T3-Code-${version}-${arch}.zip"
+zip="${T3_ZIP_CACHE:-$work}/$name"
+if [[ ! -f "$zip" ]]; then
+  # -sS: a progress bar fills the log of an agent or of the daily update.
+  curl -fsSL --retry 3 -o "$zip.part" "https://github.com/pingdotgg/t3code/releases/download/$tag/$name"
+  rm -f "$(dirname "$zip")"/T3-Code-*.zip
+  mv "$zip.part" "$zip"
+fi
+ditto -x -k "$zip" "$work/unzipped"
 src="$(find "$work/unzipped" -maxdepth 1 -name '*.app' | head -1)"
 [[ -n "$src" ]] || { echo "no .app in the release zip" >&2; exit 1; }
 
@@ -35,7 +41,7 @@ mv "$src" "$app"
 res="$app/Contents/Resources"
 
 echo "unpack app.asar"
-npx -y @electron/asar extract "$res/app.asar" "$res/app"
+npx -y --loglevel=error @electron/asar extract "$res/app.asar" "$res/app"
 rm -rf "$res/app.asar" "$res/app.asar.unpacked" "$res/app-update.yml"
 
 echo "patch desktop"
@@ -54,7 +60,8 @@ plist="$app/Contents/Info.plist"
 
 echo "sign"
 xattr -cr "$app"
-codesign --force --deep --sign - "$app" >/dev/null
+# macOS sometimes answers "internal error in Code Signing subsystem": the second try passes.
+codesign --force --deep --sign - "$app" || { sleep 5; codesign --force --deep --sign - "$app"; }
 
 got="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")"
 [[ "$got" == "$version" ]] || { echo "built version $got, expected $version" >&2; exit 1; }

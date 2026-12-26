@@ -4,5 +4,6 @@
   "defaultAppearance": "dark",
   "defaultAppearanceSetAt": "__NOW__",
   "threadGroupsEnabled": true,
-  "idleCompaction": "onReturn"
+  "idleCompaction": "onReturn",
+  "autoUpdateProviders": true
 }
