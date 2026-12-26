@@ -32,7 +32,7 @@ If you changed the code, the interface is built on your Mac instead: a few minut
 
 `melvyn/auto-update.sh on [HH:MM] | off | status | now`. A LaunchAgent looks for a new version every day (12:30 by default) and at login.
 
-- Only versions that GitHub built and opened in a browser without error are offered (`.github/workflows/melvyn-build.yml`).
+- Only versions whose interface was built and opened in a browser by GitHub are offered (`.github/workflows/melvyn-build.yml`).
 - The new app is tested on your Mac too, then installed once T3 Code Melvyn is closed. The previous one stays in `~/Library/Caches/t3code-custom/backups`.
 - Your commits are replayed on top of the new version. Uncommitted changes, or changes to the same lines, stop the update: your code and your app stay as they are, and a notification tells you.
 - It means your Mac runs new code from this repo without asking you each time. Turn it off if you prefer to update by hand.

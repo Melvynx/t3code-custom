@@ -92,7 +92,11 @@ show_status() {
   else
     echo "Automatic updates: off"
   fi
-  echo "Installed: T3 Code $($set -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || echo none), commit $(short "$(cat "$state/installed" 2>/dev/null)")"
+  if [[ -d "$app" ]]; then
+    echo "Installed: T3 Code $($set -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist"), commit $(short "$(cat "$state/installed" 2>/dev/null)")"
+  else
+    echo "Installed: nothing yet"
+  fi
   ! kill -0 "$(cat "$cache/update.lock/pid" 2>/dev/null || echo 999999)" 2>/dev/null || echo "A check is running now."
   echo "Last result: $(cat "$state/last-result" 2>/dev/null || echo 'no check yet')"
 }

@@ -36,7 +36,7 @@ get_prebuilt() {
 }
 
 build() {
-  local out="$1"
+  local out="$1" bin
   need_gb 3
   cd "$repo"
   echo "1/4 tools"
@@ -55,7 +55,8 @@ build() {
   mkdir -p "$out"
   rm -f "$out/commit"
   "$here/build-app.sh" "$(cat "$here/BASE")" "$out"
-  smoke_test "$out/T3 Code.app" || die "the new app does not start, nothing was installed"
+  bin="$(find "$out/T3 Code.app/Contents/MacOS" -type f -maxdepth 1 | head -1)"
+  smoke_test env ELECTRON_RUN_AS_NODE=1 "$bin" "$out/T3 Code.app/Contents/Resources/app/apps/server/dist/bin.mjs" || die "the new app does not start, nothing was installed"
   rm -rf "$out/melvyn"
   cp -R "$here" "$out/melvyn"
   git rev-parse HEAD > "$out/commit"
