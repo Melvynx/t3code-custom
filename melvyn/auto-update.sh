@@ -128,7 +128,7 @@ check() {
 
   # The network is often not back yet when the Mac wakes up.
   for _ in 1 2 3 4 5 6; do
-    read -r target date < <(curl -fsL -m 30 "$prebuilt/ready") || true
+    read -r target date < <(get_prebuilt_file ready 30 2>/dev/null) || true
     [[ -z "$target" ]] || break
     sleep 20
   done

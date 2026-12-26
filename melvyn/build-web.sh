@@ -9,3 +9,5 @@ pnpm="$(sed -nE 's/.*"packageManager":[[:space:]]*"([^"+]+).*/\1/p' package.json
 # Only the web interface and what it needs, not the mobile app.
 npx -y "$pnpm" install --frozen-lockfile --filter . --filter "@t3tools/web..."
 npx -y "$pnpm" --filter @t3tools/web build
+# Debugging files, more than half of the download.
+find apps/web/dist -name '*.map' -delete

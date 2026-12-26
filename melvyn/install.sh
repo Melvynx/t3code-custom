@@ -23,7 +23,7 @@ get_prebuilt() {
   local got
   [[ -z "${T3_FROM_SOURCE:-}" && -z "$(git status --porcelain --untracked-files=no)" ]] || return 1
   got="$(mktemp -d "${TMPDIR:-/tmp}/t3-web.XXXXXX")"
-  if curl -fsL --retry 3 -o "$got/web.tar.gz" "$prebuilt/web-$(git rev-parse HEAD).tar.gz" &&
+  if get_prebuilt_file "web-$(git rev-parse HEAD).tar.gz" 1200 > "$got/web.tar.gz" 2>/dev/null &&
     tar -xzf "$got/web.tar.gz" -C "$got" && [[ -f "$got/dist/index.html" ]]; then
     rm -rf apps/web/dist
     mkdir -p apps/web
