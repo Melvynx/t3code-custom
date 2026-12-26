@@ -21,6 +21,17 @@ Update: quit the app, then `git fetch --depth 1 origin melvyn && git reset --har
 
 Uninstall: trash the app and `~/.t3-personal`.
 
+## Install on Windows
+
+`node melvyn/install-windows.mjs` (Windows 10/11, Node.js 22+, Git) does the same on Windows: `%LOCALAPPDATA%\Programs\T3 Code Melvyn`, a Start menu shortcut, and the same theme, settings, skill and `~/.t3-personal` data. Run it from a normal terminal, not from a shell inside a Store app: those write to a private copy of `AppData`.
+
+- Clone in a short folder such as `C:\dev` and without the vendored `.repos`, whose paths are too long for Windows (commands in `.github/README.md`).
+- The app comes from the official installer (checksum verified, stalled downloads resume). The web client is in `resources/server.asar` there, not in `app.asar` as on a Mac. Both archives are edited and packed again, the signed `.exe` and `.dll` files stay untouched.
+- `desktop/windows.cjs` puts the app ID `dev.melvynx.t3code` on the shortcut at first launch, which Windows needs for notifications.
+- Update: quit the app, then `git fetch --depth 1 origin melvyn`, `git reset --hard origin/melvyn` and `node melvyn/install-windows.mjs`. The same warning as on a Mac applies to local changes. The previous app is kept in `T3 Code Melvyn.previous`. `upgrade.sh` does not run on Windows.
+- At first launch T3 Code itself adds the `t3` command: `~/.t3-personal/bin` in the user `PATH`.
+- Uninstall: delete both folders, the shortcut, `~/.t3-personal` and its `PATH` entry.
+
 ## Desktop app
 
 `build-app.sh <tag> <dir>` builds `T3 Code.app` from the official release zip: app.asar unpacked, `patch-desktop.mjs` applied (userdata `~/.t3-personal`, no auto-update, window name, sub-chat IPC from `desktop/`), web client replaced by `apps/web/dist`, bundle id `dev.melvynx.t3code`, ad-hoc signature.
