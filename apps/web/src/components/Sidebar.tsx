@@ -693,7 +693,7 @@ function useSidebarThreads(input: {
             canShowLess: showAll && hidden.length > 0,
           };
         });
-  const { statusSections, toggleStatusSection, toggleReviewShowAll } = useSidebarStatusSections({
+  const { statusSections, toggleStatusSection, toggleDoneShowAll } = useSidebarStatusSections({
     enabled: statusView,
     threads: activeThreads,
     routeThreadKey: routeRowThreadKey,
@@ -749,7 +749,7 @@ function useSidebarThreads(input: {
     projectFolders,
     statusSections,
     toggleStatusSection,
-    toggleReviewShowAll,
+    toggleDoneShowAll,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
@@ -1531,7 +1531,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders,
     statusSections,
     toggleStatusSection,
-    toggleReviewShowAll,
+    toggleDoneShowAll,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
     renderedSettledThreads,
@@ -4450,7 +4450,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 section={list.section}
                                 hiddenCount={list.hiddenCount}
                                 className={REVEAL_ROW_CLASS_NAME}
-                                onToggle={toggleReviewShowAll}
+                                onToggle={toggleDoneShowAll}
                               />,
                             );
                           }
