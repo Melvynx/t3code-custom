@@ -15,11 +15,51 @@ The `melvyn` branch is upstream [pingdotgg/t3code](https://github.com/pingdotgg/
 
 ## Install
 
-`melvyn/install.sh` (macOS, Node.js 22+) builds the interface, puts it in the official app and installs `/Applications/T3 Code Melvyn.app` next to the official one. On a first install it also adds the theme, the settings in `settings/` and the `/sous-chat` skill. Data lives in `~/.t3-personal`. Existing settings and skills are kept.
+Paste this into Claude Code or Codex: `Lance le skill ai.melvynx.dev/p/t3`. The agent installs everything, turns on the updates and checks the result with you.
 
-Update: quit the app, then `git fetch --depth 1 origin melvyn && git reset --hard origin/melvyn && melvyn/install.sh`. The branch is rebased on every T3 release, so a plain `git pull` fails, and `reset --hard` drops local changes: commit yours on another branch first.
+By hand, on a Mac with Git and 5 GB free:
 
-Uninstall: trash the app and `~/.t3-personal`.
+```bash
+git clone --depth 1 https://github.com/Melvynx/t3code-custom ~/t3code-melvyn
+cd ~/t3code-melvyn && melvyn/install.sh && melvyn/auto-update.sh on
+```
+
+`install.sh` takes the interface of this commit already built by GitHub, puts it in the official app, starts the result once on empty data and installs `/Applications/T3 Code Melvyn.app` next to the official one (`~/Applications` when the first is read-only). It downloads its own Node.js. On a first install it also adds the theme, the settings in `settings/` and the `/sous-chat` skill. Data lives in `~/.t3-personal`. Existing settings, and a theme or skill you changed, are kept.
+
+If you changed the code, the interface is built on your Mac instead: a few minutes, 8 GB free.
+
+## Automatic updates
+
+`melvyn/auto-update.sh on [HH:MM] | off | status | now`. A LaunchAgent looks for a new version every day (12:30 by default) and at login.
+
+- Only versions that GitHub built and opened in a browser without error are offered (`.github/workflows/melvyn-build.yml`).
+- The new app is tested on your Mac too, then installed once T3 Code Melvyn is closed. The previous one stays in `~/Library/Caches/t3code-custom/backups`.
+- Your commits are replayed on top of the new version. Uncommitted changes, or changes to the same lines, stop the update: your code and your app stay as they are, and a notification tells you.
+- It means your Mac runs new code from this repo without asking you each time. Turn it off if you prefer to update by hand.
+
+Log: `~/Library/Logs/t3code-melvyn-update.log`.
+
+## Existing install
+
+The branch is rebased on every T3 release, so a plain `git pull` fails. In the cloned folder:
+
+- Nothing changed in the code: `git fetch --depth 1 origin melvyn && git reset --hard origin/melvyn`.
+- You changed the code: commit everything, then replay your commits, which start after the version you cloned:
+
+  ```bash
+  old="$(git rev-parse -q --verify refs/melvyn/base || git rev-parse origin/melvyn)"
+  git branch "avant-mise-a-jour-$(date +%Y%m%d-%H%M)"
+  git fetch --depth 1 origin melvyn
+  git rebase --onto origin/melvyn "$old"
+  ```
+
+  On a conflict, keep both the new behaviour and the change of the person, and ask them when the two cannot live together.
+
+Then quit the app and run `melvyn/install.sh && melvyn/auto-update.sh on`.
+
+## Uninstall
+
+`melvyn/auto-update.sh off`, then move the app, `~/t3code-melvyn`, `~/.t3-personal` (your chats) and `~/Library/Caches/t3code-custom` to the Trash.
 
 ## Desktop app
 
@@ -31,6 +71,6 @@ Uninstall: trash the app and `~/.t3-personal`.
 
 ## Daily upgrade
 
-Melvyn's own job, not for other machines: it pushes to this repo and runs Claude without permission prompts.
+Melvyn's own job, not for other machines: it pushes to this repo and runs Claude without permission prompts. Everyone else uses `auto-update.sh`.
 
 `upgrade.sh` runs every day at 16:00 Paris through `~/Library/LaunchAgents/dev.melvynx.t3code-upgrade.plist`, log in `~/Library/Logs/t3code-upgrade.log`. When a newer stable release exists it rebases this branch on it (Claude resolves conflicts), builds and tests the web client, pushes, builds the app and installs it once T3 Code is closed. The previous app is kept in `~/Library/Caches/t3code-custom/backups` (last three). T3 Code also runs `upgrade.sh --if-stale` at launch (patched `boot.cjs`), so a Mac that was off or asleep at 16:00 still gets its check, at most once per 20 h. Run `melvyn/upgrade.sh --force` to rebuild and reinstall now.

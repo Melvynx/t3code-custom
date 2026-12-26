@@ -1,0 +1,42 @@
+# Build and test the interface of every push to `melvyn`, then offer it to melvyn/install.sh and melvyn/auto-update.sh.
+# Nobody gets a version automatically before this passes: the file "ready" of the release "interface" names the last good commit.
+name: Melvyn build
+
+on:
+  push:
+    branches: [melvyn]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: melvyn-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'Melvynx/t3code-custom'
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Build the app from source and start it
+        env:
+          T3_FROM_SOURCE: "1"
+          T3_BROWSER: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: melvyn/install.sh --build "$RUNNER_TEMP/app"
+      - name: Publish the interface
+        run: |
+          tar -czf "$RUNNER_TEMP/web-$GITHUB_SHA.tar.gz" -C apps/web dist
+          echo "$GITHUB_SHA $(git log -1 --format=%ct)" > "$RUNNER_TEMP/ready"
+          gh release view interface >/dev/null 2>&1 || gh release create interface --target "$GITHUB_SHA" --latest=false \
+            --title "Interface builds" --notes "Used by melvyn/install.sh and melvyn/auto-update.sh. Nothing to download by hand: see melvyn/README.md."
+          gh release upload interface "$RUNNER_TEMP/web-$GITHUB_SHA.tar.gz" --clobber
+          gh release upload interface "$RUNNER_TEMP/ready" --clobber
+          # Keep the last 10.
+          gh release view interface --json assets --jq '[.assets[] | select(.name | startswith("web-"))] | sort_by(.createdAt) | reverse | .[10:][].name' |
+            while read -r old; do gh release delete-asset interface "$old" --yes; done
