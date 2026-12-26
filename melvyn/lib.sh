@@ -48,14 +48,12 @@ use_node() {
   fi
 }
 
-# Start the server of a built app on empty data, without any window, and load its first page.
+# Start a T3 server on empty data, without any window, and load its first page: smoke_test <command of the server>
 smoke_test() {
-  local built="$1" bin tmp port pid ok=1
-  bin="$(find "$built/Contents/MacOS" -type f -maxdepth 1 | head -1)"
+  local tmp port pid ok=1
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/t3-smoke.XXXXXX")"
   port="$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{process.stdout.write(String(s.address().port));s.close()})')"
-  ELECTRON_RUN_AS_NODE=1 T3CODE_HOME="$tmp" T3CODE_TELEMETRY_ENABLED=false \
-    "$bin" "$built/Contents/Resources/app/apps/server/dist/bin.mjs" serve "$tmp" \
+  T3CODE_HOME="$tmp" T3CODE_TELEMETRY_ENABLED=false "$@" serve "$tmp" \
     --base-dir "$tmp" --host 127.0.0.1 --port "$port" --no-browser >"$tmp/log" 2>&1 &
   pid=$!
   for _ in $(seq 1 60); do
@@ -63,7 +61,7 @@ smoke_test() {
     kill -0 "$pid" 2>/dev/null || break
     sleep 1
   done
-  # On GitHub, also open the page in Chrome: a blank window must not reach anyone.
+  # On GitHub, check-web.sh also opens the page in Chrome: a blank window must not reach anyone.
   if (( ok == 0 )) && [[ -n "${T3_BROWSER:-}" ]]; then
     "$T3_BROWSER" --headless=new --disable-gpu --user-data-dir="$tmp/chrome" --virtual-time-budget=15000 \
       --dump-dom "http://127.0.0.1:$port/" 2>/dev/null > "$tmp/page.html" || true
