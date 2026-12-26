@@ -13,6 +13,8 @@ backups="$cache/backups"
 # Interfaces built and tested by .github/workflows/melvyn-build.yml: web-<commit>.tar.gz, and a file named
 # "ready" with the last good commit and its date.
 prebuilt="${T3_PREBUILT_URL:-https://github.com/Melvynx/t3code-custom/releases/download/interface}"
+# GitHub keeps answering an old "Not Found" for a while after a file is published: the date avoids it.
+get_prebuilt_file() { curl -fsSL --retry 3 -m "$2" "$prebuilt/$1?$(date +%s)"; }
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 running() { pgrep -f "$app/Contents/MacOS/" >/dev/null; }
