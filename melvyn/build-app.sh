@@ -3,7 +3,7 @@
 # Usage: melvyn/build-app.sh <tag, e.g. v0.1.17> <output dir>
 # The official app keeps its Electron shell, server and permissions. On top of it:
 #   - app.asar is unpacked so the patches below can be applied (its fuses allow a plain folder);
-#   - userdata lives in ~/.t3-personal, auto-update is off, the window is named "T3 Code";
+#   - userdata lives in ~/.t3-personal, auto-update is off, the app is named "T3 Code", without "(Beta)";
 #   - the sub-chat tree IPC (relations.cjs + preload bridge) is added;
 #   - the web client is replaced by apps/web/dist from this checkout (build it first);
 #   - bundle id dev.melvynx.t3code, ad-hoc signature.
@@ -56,6 +56,18 @@ plist="$app/Contents/Info.plist"
   -c "Set :CFBundleIdentifier dev.melvynx.t3code" \
   -c "Set :CFBundleDisplayName T3 Code" \
   "$plist"
+# The menu bar shows CFBundleName ("T3 Code (Beta)" upstream). Electron looks for its helpers under that
+# name, so they are renamed with it: the app does not start otherwise.
+old="$(/usr/libexec/PlistBuddy -c 'Print CFBundleName' "$plist")"
+if [[ "$old" != "T3 Code" ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleName T3 Code" "$plist"
+  for helper in "$app/Contents/Frameworks/$old Helper"*.app; do
+    kind="$(basename "$helper" .app)"; kind="${kind#"$old"}"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable T3 Code$kind" -c "Set :CFBundleDisplayName T3 Code$kind" "$helper/Contents/Info.plist"
+    mv "$helper/Contents/MacOS/$old$kind" "$helper/Contents/MacOS/T3 Code$kind"
+    mv "$helper" "$app/Contents/Frameworks/T3 Code$kind.app"
+  done
+fi
 /usr/libexec/PlistBuddy -c "Delete :ElectronAsarIntegrity" "$plist" 2>/dev/null || true
 
 echo "sign"

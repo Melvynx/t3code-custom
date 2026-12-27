@@ -68,5 +68,12 @@ patch("main.cjs", (text) => {
     'yield* electronApp.setName("T3 Code");',
     "main.cjs",
   );
+  // About panel and dialogs.
+  next = replaceOnce(
+    next,
+    "displayName: `${APP_BASE_NAME} (${stageLabel})`",
+    "displayName: APP_BASE_NAME",
+    "main.cjs",
+  );
   return next;
 });
