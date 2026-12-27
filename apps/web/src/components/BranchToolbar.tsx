@@ -980,10 +980,7 @@ export const BranchToolbar = memo(function BranchToolbar({
       ) : null}
       {!showGitControls ? null : !showBranchControls ? (
         startsNewWorktree ? (
-          <span
-            className="min-w-0 flex-initial truncate px-1.75"
-            data-composer-context-control
-          >
+          <span className="min-w-0 flex-initial truncate px-1.75" data-composer-context-control>
             {plainProjectBaseBranch === ""
               ? m(msg("Each repository starts from its own default branch"))
               : m(

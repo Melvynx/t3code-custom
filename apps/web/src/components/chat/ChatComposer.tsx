@@ -5631,9 +5631,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         error={speechInput.setup.error}
                         onOpenChange={speechInput.setup.setOpen}
                         onRetryCatalog={speechInput.setup.retryCatalog}
-                        onDownload={() => void speechInput.setup.download()}
-                        onCancelDownload={() => void speechInput.setup.cancelDownload()}
-                        onStartRecording={() => void speechInput.setup.startRecording()}
+                        onDownload={downloadSpeechModel}
+                        onCancelDownload={cancelSpeechModelDownload}
+                        onStartRecording={startSetupRecording}
                       />
                     </ComposerFooterPrimaryActions>
                   </div>

@@ -1775,7 +1775,9 @@ describe("sidebar status view", () => {
       thread("Asks", 1, { hasPendingUserInput: true }),
     ];
     vi.mocked(useProjects).mockReturnValue(projects);
-    vi.mocked(useServerConfigs).mockReturnValue(new Map());
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(
+      new Set(projects.map((entry) => entry.environmentId)),
+    );
     vi.mocked(useQuietThreadShells).mockReturnValue(threads);
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);
     vi.mocked(useHandleNewThread).mockReturnValue({
