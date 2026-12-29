@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build and install Melvyn's T3 Code on a Mac, next to the official app.
-#   melvyn/install.sh                 build, test, install, add the theme, the settings and the /sous-chat skill
+#   melvyn/install.sh                 build, test, install, add the theme, the settings and the /sub-chat skill
 #   melvyn/install.sh --build <dir>   build and test into <dir>, install nothing (T3 Code can stay open)
 #   melvyn/install.sh --swap <dir>    install what --build left in <dir>
 # auto-update.sh calls --build and --swap of the NEW version: keep both working.
 # It needs macOS and Git only, and never touches the official T3 Code or its data (~/.t3):
 #   app   /Applications/T3 Code Melvyn.app   (~/Applications if it is read-only; T3_APP_DIR to choose)
 #   data  ~/.t3-personal                     (existing settings are kept)
-#   skill ~/.claude/skills and ~/.codex/skills (a sous-chat skill you changed is kept)
+#   skill ~/.claude/skills and ~/.codex/skills (a sub-chat skill you changed is kept)
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -91,9 +91,11 @@ swap() {
   fi
   [[ -e "$data/client-settings.json" ]] || cp "$here/settings/client-settings.json" "$data/client-settings.json"
   for skills in "$HOME/.claude/skills" "$HOME/.codex/skills"; do
-    [[ -d "$(dirname "$skills")" && ! -L "$skills/sous-chat" ]] || continue
-    (cd "$here/skills/sous-chat" && find . -type f) | while read -r file; do
-      ship_file "$here/skills/sous-chat/$file" "$skills/sous-chat/${file#./}" keep
+    [[ -d "$(dirname "$skills")" && ! -L "$skills/sub-chat" ]] || continue
+    # Its name until 2026-12-29. Two skills for the same job would compete, so one you changed stays alone.
+    retire_dir "$skills/sous-chat" || continue
+    (cd "$here/skills/sub-chat" && find . -type f) | while read -r file; do
+      ship_file "$here/skills/sub-chat/$file" "$skills/sub-chat/${file#./}" keep
     done
   done
   echo "Done: $app"

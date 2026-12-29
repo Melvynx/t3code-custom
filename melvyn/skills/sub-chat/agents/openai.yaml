@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sub-chats"
+  short_description: "Piloter plusieurs sous-chats depuis un fil T3"
+  default_prompt: "Utilise $sub-chat pour répartir mes tâches et suivre chaque réponse."

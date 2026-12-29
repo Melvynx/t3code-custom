@@ -97,6 +97,21 @@ ship_file() {
   mv "$sums.new" "$sums"
 }
 
+# Remove a folder we shipped under an old name. It stays, and this fails, when a file in it is not the one we wrote.
+retire_dir() {
+  local dir="$1" sums="$state/files" file known
+  [[ ! -L "$dir" ]] || return 1
+  [[ -d "$dir" ]] || return 0
+  touch "$sums"
+  while IFS= read -r file; do
+    known="$(awk -F'\t' -v f="$file" '$2 == f {print $1}' "$sums")"
+    [[ -n "$known" && "$(sum_of "$file")" == "$known" ]] || { echo "kept your version of $dir"; return 1; }
+  done < <(find "$dir" ! -type d ! -name .DS_Store)
+  rm -rf "$dir"
+  awk -F'\t' -v d="$dir/" 'index($2, d) != 1' "$sums" > "$sums.new"
+  mv "$sums.new" "$sums"
+}
+
 # Remember which commit of Melvyn's branch this checkout is based on: local commits come after it.
 # auto-update.sh needs it to replay them, because the branch is rebased on every T3 release.
 record_base() {

@@ -1,6 +1,6 @@
 ---
-name: sous-chat
-description: Piloter des sous-chats natifs de T3 Code depuis un fil orchestrateur. Utiliser pour une demande de sous-chats, de subchats ou de message à un sous-chat existant.
+name: sub-chat
+description: Crée et pilote des sub-chats (sous-chats) natifs de T3 Code depuis le fil courant. À utiliser dès que l'utilisateur parle de sub-chat, de subchat ou de sous-chat, même s'il ne tape pas /sub-chat, pour en lancer, en relancer un, lui écrire ou lire sa réponse.
 ---
 
 Le fil courant est le parent direct de toute conversation qu’il crée. L’orchestrateur initial reste la racine. Cette version de T3 Code affiche les liens de création enregistrés par T3 dans les groupes dont le nom commence par 🎛️. Un sous-chat n’a pas besoin de ce skill : le bloc de contexte ajouté à sa consigne lui dit ce qu’il est et comment créer ses propres sous-chats. Pour un petit-enfant, demande au sous-chat parent de le créer, jamais depuis la racine. Chaque parent peut ensuite relancer ses propres enfants. Ne délègue pas de niveau supplémentaire sans mission demandée. Utilise les outils MCP natifs de T3 Code, disponibles via la recherche d’outils si nécessaire. Chaque sous-chat doit être un vrai fil consultable et modifiable dans la barre latérale. Aucun panneau externe, aucun agent Codex interne.
