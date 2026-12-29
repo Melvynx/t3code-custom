@@ -1,4 +1,4 @@
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { resolveThreadConnectionStatus } from "@t3tools/client-runtime/state/models";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -7,7 +7,10 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { threadKeyOf } from "./subchatThreads";
+import type { Relations } from "./subchatTree";
 
 /** By a sub-chat's key, the key of the thread that created it, or null when its server can't say. */
 const Creators = Schema.Record(Schema.String, Schema.NullOr(Schema.String));
@@ -22,13 +25,14 @@ type LoadCreator = (
 ) => Promise<AtomCommandResult<ScopedThreadRef | null, unknown>>;
 
 /**
- * Who created the sub-chats of other machines, whose database the desktop app can't open. Reads
- * each one from its server once, one at a time, and remembers it: a creator never changes.
- * `localEnvironment` is null while this machine's own links are unknown, and nothing is read.
+ * Who launched the chats that `links` says nothing about: those of other machines, whose database
+ * the desktop app can't open, and in a browser all of them. Reads each one from its server once,
+ * one at a time, and remembers it: a creator never changes. Nothing is read until the desktop app
+ * has given its links.
  */
 export function useSubchatCreators(
   threads: readonly EnvironmentThreadShell[],
-  localEnvironment: string | null,
+  links: Relations | null,
   loadCreator: LoadCreator,
 ): SubchatCreators {
   const [creators, setCreators] = useLocalStorage(
@@ -38,18 +42,24 @@ export function useSubchatCreators(
   );
   const [attempts, setAttempts] = useState<ReadonlyMap<string, number>>(() => new Map());
 
+  const linked = new Set(links?.edges.map(({ child }) => `${links.environment}:${child}`));
+  const waiting = links === null && window.subchatTree !== undefined;
   let next: { key: string; thread: EnvironmentThreadShell; tries: number } | null = null;
-  for (const thread of localEnvironment === null ? [] : threads) {
+  for (const thread of waiting ? [] : threads) {
     if (
-      thread.environmentId === localEnvironment ||
       thread.source.createdBy !== "agent" ||
-      !thread.group?.name.startsWith("🎛") ||
+      thread.archivedAt !== null ||
+      // These name their parent themselves.
+      thread.delegatedFrom != null ||
+      thread.source.lineage.relationshipToParent !== null ||
+      !isListedThreadLineage(thread.lineage) ||
+      linked.has(threadKeyOf(thread)) ||
       // Its creator writes the first message, which starts the first run.
       thread.latestRun === null ||
       resolveThreadConnectionStatus(thread) !== null
     )
       continue;
-    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const key = threadKeyOf(thread);
     const tries = attempts.get(key) ?? 0;
     if (
       creators[key] === undefined &&

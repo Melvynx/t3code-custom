@@ -1,14 +1,20 @@
 import * as Schema from "effect/Schema";
 import { useState, useEffect } from "react";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { type EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { sidebarStatusRoot } from "./sidebarStatusSections";
+import { hasOwnRow, isMadeTreeGroup, isTreeGroup, threadKeyOf as keyOf } from "./subchatThreads";
 import { arrangeTree, type Relations, type Branch } from "./subchatTree";
 import type { SubchatCreators } from "./useSubchatCreators";
 
-type Group = { members: readonly EnvironmentThreadShell[]; group: { name: string } };
+type Group = {
+  members: readonly EnvironmentThreadShell[];
+  group: { id: string; name: string };
+  section: string;
+  collapsed: boolean;
+};
 declare global {
   interface Window {
     subchatTree?: { read: () => Promise<Relations | null> };
@@ -20,26 +26,31 @@ const Closed = Schema.Array(Schema.String);
 const NONE_CLOSED: typeof Closed.Type = [];
 const MAX_STORED_CLOSED = 300;
 
-const keyOf = (thread: EnvironmentThreadShell) =>
-  scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+const NO_LINKS: Relations = { environment: "", edges: [] };
 
-/** Which thread created which, for the threads in 🎛 groups. Null outside the desktop app. */
+/** Which thread created which on this machine. Null outside the desktop app, and until read. */
 export function useSubchatLinks(threads: readonly EnvironmentThreadShell[]) {
   const [links, setLinks] = useState<Relations | null>(null);
   const signature = JSON.stringify(
-    threads.flatMap((t) => (t.group?.name.startsWith("🎛") ? [`${t.group.id}:${t.id}`] : [])).sort(),
+    threads
+      .flatMap((t) =>
+        isTreeGroup(t.group) || (t.source.createdBy === "agent" && isListedThreadLineage(t.lineage))
+          ? [`${t.group?.id ?? ""}:${t.id}`]
+          : [],
+      )
+      .sort(),
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the links from the desktop app over IPC again when the 🎛 groups change
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the links from the desktop app over IPC again when an agent launches a chat or one changes group
   useEffect(() => {
     if (!window.subchatTree || signature === "[]") return;
     let stale = false;
     void window.subchatTree
       .read()
       .then((result) => {
-        if (!stale) setLinks(result);
+        if (!stale) setLinks(result ?? NO_LINKS);
       })
       .catch(() => {
-        if (!stale) setLinks(null);
+        if (!stale) setLinks(NO_LINKS);
       });
     return () => {
       stale = true;
@@ -49,52 +60,48 @@ export function useSubchatLinks(threads: readonly EnvironmentThreadShell[]) {
 }
 
 /**
- * Each sub-chat's parent by key, among the threads of one 🎛 group, which can spread over machines:
- * the thread that created it, or the closest one above it still in the group. When a sub-chat of
- * another machine has none, it goes under the chat that leads the group: the oldest one the user
- * started.
+ * Each sub-chat's parent by key: the thread whose agent launched it, on any machine and in any
+ * group, or the closest one above it that is still listed. When nothing names the parent of a
+ * sub-chat of another machine in a 🎛 group, it goes under the chat that leads the group: the
+ * oldest one the user started.
  */
 export function subchatParents(
   threads: readonly EnvironmentThreadShell[],
+  delegatedUnderParent: ReadonlySet<string>,
+  /** The parents the threads name themselves; the links and creators cover the others. */
+  named: ReadonlyMap<string, string>,
   links: Relations | null,
   creators: SubchatCreators,
 ): ReadonlyMap<string, string> {
-  const parents = new Map<string, string>();
-  if (!links) return parents;
   const linked = new Map(
-    links.edges.map(({ child, parent, parentEnvironment }) => [
+    links?.edges.map(({ child, parent, parentEnvironment }) => [
       `${links.environment}:${child}`,
       `${parentEnvironment ?? links.environment}:${parent}`,
     ]),
   );
-  const creatorOf = (key: string) => linked.get(key) ?? creators[key] ?? undefined;
-  const groups = new Map<string, EnvironmentThreadShell[]>();
-  for (const thread of threads) {
-    if (!thread.group?.name.startsWith("🎛")) continue;
-    const members = groups.get(thread.group.id);
-    if (members) members.push(thread);
-    else groups.set(thread.group.id, [thread]);
+  const creatorOf = (key: string) =>
+    named.get(key) ?? linked.get(key) ?? creators[key] ?? undefined;
+  const listed = threads.filter((thread) => hasOwnRow(thread, delegatedUnderParent));
+  const keys = new Set(listed.map(keyOf));
+  const leads = new Map<string, EnvironmentThreadShell>();
+  for (const thread of listed) {
+    if (!thread.group || !isTreeGroup(thread.group) || thread.source.createdBy !== "user") continue;
+    const oldest = leads.get(thread.group.id);
+    if (oldest === undefined || thread.createdAt < oldest.createdAt)
+      leads.set(thread.group.id, thread);
   }
-  for (const members of groups.values()) {
-    const keys = new Set(members.map(keyOf));
-    const lead = members
-      .filter((thread) => thread.source.createdBy === "user")
-      .reduce<EnvironmentThreadShell | null>(
-        (oldest, thread) =>
-          oldest === null || thread.createdAt < oldest.createdAt ? thread : oldest,
-        null,
-      );
-    for (const thread of members) {
-      const key = keyOf(thread);
-      const guessed =
-        lead !== null &&
-        thread.environmentId !== links.environment &&
-        thread.source.createdBy === "agent"
-          ? keyOf(lead)
-          : undefined;
-      const parent = closestAmong(key, keys, creatorOf) ?? guessed;
-      if (parent !== undefined) parents.set(key, parent);
-    }
+  const parents = new Map<string, string>();
+  for (const thread of listed) {
+    const key = keyOf(thread);
+    const lead =
+      links !== null &&
+      thread.environmentId !== links.environment &&
+      thread.source.createdBy === "agent" &&
+      thread.group
+        ? leads.get(thread.group.id)
+        : undefined;
+    const parent = closestAmong(key, keys, creatorOf) ?? (lead && keyOf(lead));
+    if (parent !== undefined) parents.set(key, parent);
   }
   return parents;
 }
@@ -129,6 +136,16 @@ export function parentsAmong(
   return among;
 }
 
+/** The threads drawn in trees: those in a sub-chat group, or with a parent or sub-chat listed here. */
+export function treeThreads(
+  threads: readonly EnvironmentThreadShell[],
+  parents: ReadonlyMap<string, string>,
+): readonly EnvironmentThreadShell[] {
+  const among = parentsAmong(threads, parents);
+  const inTree = new Set([...among.keys(), ...among.values()]);
+  return threads.filter((thread) => isTreeGroup(thread.group) || inTree.has(keyOf(thread)));
+}
+
 /** The top parent of each sub-chat, by the sub-chat's key. */
 export function subchatRoots(
   threads: readonly EnvironmentThreadShell[],
@@ -146,22 +163,40 @@ export function useSubchatTree(
   groups: ReadonlyMap<string, Group>,
   route: string | null,
   parentByKey: ReadonlyMap<string, string>,
+  /** Project folders and status sections draw no group heading in Active. */
+  activeHeadings: boolean,
 ) {
   const [stored, setStored] = useLocalStorage("t3.sidebar.subchatsClosed", NONE_CLOSED, Closed);
   // Trees reopened to show the thread that was opened. They close again with the next launch.
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   const closed = new Set(stored.filter((key) => !revealed.has(key)));
-  const candidates = [...groups.entries()].filter(([, g]) => g.group.name.startsWith("🎛"));
   const rows = new Map<string, Branch>();
   const order = new Map<string, string[]>();
   const parentOf = new Map<string, string>();
   const owners = new Map<string, string>();
-  for (const [id, g] of candidates) {
+  /** Groups that keep their heading: they hold more than one tree under a name of their own. */
+  const headed = new Set<string>();
+  for (const [id, g] of groups) {
     const parents = parentsAmong(g.members, parentByKey);
+    const isTree = isTreeGroup(g.group);
     // A group of one needs no heading above it either.
-    if (!parents.size && g.members.length > 1) continue;
+    if (!parents.size && (!isTree || (g.members.length > 1 && !isMadeTreeGroup(g.group)))) continue;
+    const keys = g.members.map(keyOf);
+    if (!isTree && keys.length - parents.size > 1 && (activeHeadings || g.section !== "active")) {
+      // Collapsed, it lists the open chat only.
+      if (g.collapsed) continue;
+      headed.add(id);
+    }
     for (const [key, parent] of parents) parentOf.set(key, parent);
-    const tree = arrangeTree(g.members.map(keyOf), parents, closed);
+    // Under a heading every chat sits one level in, as the sub-chats of the heading.
+    const tree = headed.has(id)
+      ? arrangeTree(
+          [id, ...keys],
+          new Map(keys.map((key) => [key, parents.get(key) ?? id])),
+          closed,
+        )
+      : arrangeTree(keys, parents, closed);
+    tree.delete(id);
     order.set(id, [...tree.keys()]);
     for (const thread of g.members) owners.set(keyOf(thread), id);
     for (const [key, row] of tree) rows.set(key, row);
@@ -191,6 +226,7 @@ export function useSubchatTree(
   return {
     rows,
     order,
+    headed,
     toggle,
     visibleKeys: (keys: readonly string[]) => {
       const seen = new Set<string>();

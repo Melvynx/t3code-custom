@@ -3,9 +3,16 @@ import { useSidebarView } from "~/hooks/useSidebarView";
 import {
   subchatParents,
   subchatRoots,
+  treeThreads,
   useSubchatLinks,
   useSubchatTree,
 } from "./sidebar/useSubchatTree";
+import {
+  groupSubchats,
+  isMadeTreeGroup,
+  isTreeGroup,
+  listTasksAtWork,
+} from "./sidebar/subchatThreads";
 import { useSubchatCreators } from "./sidebar/useSubchatCreators";
 import { SidebarSubchatSummary } from "./sidebar/SidebarSubchats";
 import { orchestrationEnvironment } from "../state/orchestration";
@@ -18,7 +25,7 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { isListedThreadLineage, type ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -692,7 +699,9 @@ function useSidebarThreads(input: {
             sidebarFolderExpansionKeys(folder.group),
           );
           // A preview could cut a sub-chat tree in two, so a folder with one lists everything.
-          const hasTree = folder.threads.some((t) => t.group?.name.startsWith("🎛"));
+          const hasTree = folder.threads.some(
+            (t) => isTreeGroup(t.group) || subchatHomes.has(threadShellKey(t)),
+          );
           const showAll = !collapsed && (showAllFolderKeys.has(folder.group.projectKey) || hasTree);
           // A closed folder previews nothing; either way the open thread stays listed.
           const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
@@ -1071,7 +1080,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectDisplayNameByKey,
     projectIconFallbacksByKey,
   } = useSidebarLookups(excludedEnvironmentIds);
-  const delegatedUnderParent = useDelegatedUnderParent();
+  const delegatedTasks = useDelegatedUnderParent();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const composerRef = useComposerHandleContext();
@@ -1291,28 +1300,42 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
-  const listedThreads =
+  const {
+    threads: ungroupedThreads,
+    delegatedUnderParent,
+    parents: namedParents,
+  } = listTasksAtWork(
     promotingDraftThreadKeys.length === 0
       ? threads
       : threads.map((thread) =>
           promotingDraftThreadKeys.includes(threadShellKey(thread))
             ? asLaunchingThread(thread)
             : thread,
-        );
-  const subchatLinks = useSubchatLinks(listedThreads);
+        ),
+    delegatedTasks,
+  );
+  const subchatLinks = useSubchatLinks(ungroupedThreads);
   const loadThreadCreator = useAtomCommand(orchestrationEnvironment.threadCreator, {
     reportFailure: false,
     reportDefect: false,
   });
   const subchatParentByKey = subchatParents(
-    listedThreads,
+    ungroupedThreads,
+    delegatedUnderParent,
+    namedParents,
     subchatLinks,
-    useSubchatCreators(listedThreads, subchatLinks?.environment ?? null, loadThreadCreator),
+    useSubchatCreators(ungroupedThreads, subchatLinks, loadThreadCreator),
   );
+  // The groups here are the ones the list shows. Read the ones to write from `threads`.
+  const listedThreads = groupSubchats(ungroupedThreads, subchatParentByKey);
+  const ownGroupOf = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
+    threads.find(
+      (candidate) => candidate.id === thread.id && candidate.environmentId === thread.environmentId,
+    )?.group ?? null;
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
-      : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+      : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, ungroupedThreads));
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -1341,7 +1364,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // An unsent draft's key names no thread, so it never scans the list.
     findThread: (key) =>
       key === routeRowThreadKey
-        ? threads.find((candidate) => threadShellKey(candidate) === key)
+        ? ungroupedThreads.find((candidate) => threadShellKey(candidate) === key)
         : undefined,
   });
   const revealProjectGroup =
@@ -1613,7 +1636,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         "active",
         activeFolds === null
           ? activeThreads
-          : activeFolds.flatMap((f) => f.threads.filter((t) => t.group?.name.startsWith("🎛"))),
+          : activeFolds.flatMap((fold) => treeThreads(fold.threads, subchatParentByKey)),
       ],
       ["working", workingShelfExpanded ? visibleWorkingThreads : []],
       ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
@@ -1624,7 +1647,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledThreads,
     loadedThreads: threads,
   });
-  const tree = useSubchatTree(groupOutlines, routeRowThreadKey, subchatParentByKey);
+  const tree = useSubchatTree(
+    groupOutlines,
+    routeRowThreadKey,
+    subchatParentByKey,
+    activeFolds === null,
+  );
   const projectGroupKeys = new Map(
     projectGroups.flatMap((group) =>
       group.memberProjectRefs.map((ref) => [
@@ -1646,7 +1674,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         allOrderedThreadKeys.filter((key) => tree.rows.has(key) || visibleKeys.has(key)),
       )
     : flatKeys;
-  // A 🎛 group can spread over several status sections, so each section orders its own rows.
+  // A group can spread over several status sections, so each section orders its own rows.
   const statusSectionKeys = (listed: readonly EnvironmentThreadShell[]) => {
     const keys = new Set(listed.map(threadShellKey));
     return tree.visibleKeys([...keys]).filter((key) => keys.has(key));
@@ -2642,12 +2670,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const branch = tree.order.get(outline.id);
         if (branch)
           return outline.members[0] === thread
-            ? branch.map((key) => ({
-                kind: "thread" as const,
-                key,
-                section,
-                group: outline.group.id,
-              }))
+            ? [
+                ...(tree.headed.has(outline.id)
+                  ? [{ kind: "group" as const, key: outline.id, section, group: outline.group.id }]
+                  : []),
+                ...branch.map((key) => ({
+                  kind: "thread" as const,
+                  key,
+                  section,
+                  group: outline.group.id,
+                })),
+              ]
             : [];
         const group = outline.group.id;
         return [
@@ -2874,12 +2907,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       plan.orderKey === undefined
     )
       return null;
-    const from = thread.group?.id ?? null;
-    const to = target.group === null ? null : groupOutlinesByGroup.get(target.group)?.group;
+    const from = ownGroupOf(thread)?.id ?? null;
+    const shown = target.group === null ? null : groupOutlinesByGroup.get(target.group)?.group;
+    const to = shown && isMadeTreeGroup(shown) ? undefined : shown;
     // A thread that comes back from Snoozed or Settled keeps its group wherever it lands.
     const group =
       to === undefined ||
       target.group === from ||
+      target.group === (thread.group?.id ?? null) ||
       (listed !== "pinned" && listed !== "active") ||
       !reorderableKeys.has(activeKey) ||
       !readEnvironmentThreadGroupsEnabled(thread.environmentId)
@@ -3058,7 +3093,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             input: {
               threadId: activeThread.id,
               group: group.to,
-              expectedGroup: activeThread.group ?? null,
+              expectedGroup: ownGroupOf(activeThread),
             },
           }),
           gt`Failed to update the thread group`,
@@ -3180,7 +3215,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const selectionNow = new Date();
       const selectedThreads = threadKeys.flatMap((threadKey) => {
         const thread = threadByKeyRef.current.get(threadKey);
-        return thread ? [thread] : [];
+        return thread ? [{ ...thread, group: ownGroupOf(thread) }] : [];
       });
       const settlingThreads = selectedThreads.filter(
         (thread) => thread.settledOverride !== "settled",
@@ -3588,10 +3623,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
-        const thread =
+        const shown =
           threadByKeyRef.current.get(threadKey) ??
           searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
-        if (!thread) return;
+        if (!shown) return;
+        const thread = { ...shown, group: ownGroupOf(shown) };
         const threadWorkspacePath =
           thread.worktreePath ??
           projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.workspaceRoot ??
@@ -3618,7 +3654,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   AuthOrchestrationOperateScope,
                 ),
                 canTriage: threadTriagePermitted(threadRef.environmentId),
-                ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
+                ...(readEnvironmentThreadGroupsEnabled(thread.environmentId) &&
+                // The server keeps a delegated task out of groups.
+                isListedThreadLineage(thread.source.lineage)
                   ? { grouped: !!thread.group }
                   : {}),
                 branch: thread.branch ?? null,

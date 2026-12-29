@@ -19,13 +19,11 @@ ipcMain.handle("local-subchat-tree", (event) => {
       FROM orchestration_v2_projection_turn_items i
       JOIN orchestration_v2_projection_threads t ON i.thread_id=t.thread_id
       WHERE i.type='thread_created' AND t.deleted_at IS NULL
-        AND json_extract(t.payload_json,'$.group.name') LIKE '🎛%'
       UNION
       SELECT json_extract(c.payload_json,'$.launchedFrom.threadId'), c.thread_id,
         nullif(json_extract(c.payload_json,'$.launchedFrom.environmentId'),?)
       FROM orchestration_v2_projection_threads c
       WHERE c.deleted_at IS NULL
-        AND json_extract(c.payload_json,'$.group.name') LIKE '🎛%'
         AND json_extract(c.payload_json,'$.launchedFrom.threadId') IS NOT NULL`)
       .all(environment);
     return { environment, edges };

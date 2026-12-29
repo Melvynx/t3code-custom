@@ -6,7 +6,7 @@ The `melvyn` branch is upstream [pingdotgg/t3code](https://github.com/pingdotgg/
 
 - Composer: add, input and send on one row (76 px instead of 112), model, effort and permissions in the row under the card, permissions always visible.
 - Row under the composer: a tray tucked under the card (`.composer-context-tray` in `apps/web/src/index.css`).
-- Sidebar: one line per thread, one provider logo, icon-only colored status, only Archive on hover, sub-chats as a tree of any depth under the chat that created them, across projects and machines, with an arrow that hides them and leaves a count by status (`sidebar/subchatTree.ts`), empty projects hidden by default. "Group by status" in the filter menu replaces the project folders with status sections: Asking, Review (finished, not opened yet), Done, Working (`sidebar/sidebarStatusSections.ts`).
+- Sidebar: one line per thread, one provider logo, icon-only colored status, only Archive on hover, every chat an agent launches listed as a sub-chat under the one that launched it, in a tree of any depth across projects and machines, delegated tasks included while they work (`sidebar/subchatThreads.ts`), with an arrow that hides them and leaves a count by status (`sidebar/subchatTree.ts`), empty projects hidden by default. "Group by status" in the filter menu replaces the project folders with status sections: Asking, Review (finished, not opened yet), Done, Working (`sidebar/sidebarStatusSections.ts`).
 - Asking also lists a finished chat whose last reply asks you something in plain text, in French or English (`sidebar/replyAsksUser.ts`). It matches words, without any AI call, so it can miss a request or show one too many.
 - Icons: Phosphor in place of Lucide through the `t3-interface-icons` Vite alias (`src/lib/interfaceIcons.ts`).
 - Timeline: image reads rendered inline and clickable.
@@ -26,7 +26,7 @@ git clone --depth 1 https://github.com/Melvynx/t3code-custom ~/t3code-melvyn
 cd ~/t3code-melvyn && melvyn/install.sh && melvyn/auto-update.sh on
 ```
 
-`install.sh` takes the interface of this commit already built by GitHub, puts it in the official app, starts the result once on empty data and installs `/Applications/T3 Code Melvyn.app` next to the official one (`~/Applications` when the first is read-only). It downloads its own Node.js. On a first install it also adds the theme, the settings in `settings/` and the `/sub-chat` skill, which an agent also picks up when you just ask for sub-chats. Data lives in `~/.t3-personal`. Existing settings, and a theme or skill you changed, are kept.
+`install.sh` takes the interface of this commit already built by GitHub, puts it in the official app, starts the result once on empty data and installs `/Applications/T3 Code Melvyn.app` next to the official one (`~/Applications` when the first is read-only). It downloads its own Node.js. On a first install it also adds the theme, the settings in `settings/` and the `/sub-chat` skill, which an agent also picks up each time it launches a chat. Data lives in `~/.t3-personal`. Existing settings, and a theme or skill you changed, are kept.
 
 If you changed the code, the interface is built on your Mac instead: a few minutes, 8 GB free.
 

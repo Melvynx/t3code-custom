@@ -1916,6 +1916,93 @@ describe("sidebar sub-chats", () => {
   });
 });
 
+describe("chats launched by agents", () => {
+  // T3 puts a launched chat and its parent in a group named after the parent, or in none at all.
+  it.each([
+    ["the group T3 makes", { id: "made", name: "Main" }, true],
+    ["no group", null, true],
+    ["the group T3 makes, in the flat list", { id: "made", name: "Main" }, false],
+    ["no group, in the flat list", null, false],
+  ] as const)(
+    "lists them, and tasks at work, under the chat that launched them: %s",
+    async (_name, group, folders) => {
+      using stack = new DisposableStack();
+      const previousSettings = getClientSettings();
+      stack.defer(() => __setClientSettingsForTests(previousSettings));
+      __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: folders });
+      window.localStorage.removeItem("t3.sidebar.view");
+      window.localStorage.removeItem("t3.sidebar.subchatsClosed");
+
+      const home = project("brain");
+      const thread = (id: string, createdBy: "user" | "agent", over: object = {}) => {
+        const fixture = makeThreadFixture({
+          environmentId: home.environmentId,
+          id: ThreadId.make(id),
+          projectId: home.id,
+          title: id,
+          ...(group && createdBy === "agent" ? { group } : {}),
+          ...(group && id === "Main" ? { group } : {}),
+        });
+        return {
+          ...fixture,
+          source: { ...fixture.source, createdBy, creationSource: "mcp" as const },
+          ...over,
+        };
+      };
+      const task = {
+        group: null,
+        lineage: {
+          parentThreadId: ThreadId.make("Main"),
+          relationshipToParent: "subagent" as const,
+          rootThreadId: ThreadId.make("Main"),
+        },
+      };
+      window.subchatTree = {
+        read: async () => ({
+          environment: home.environmentId,
+          edges: [{ parent: "Main", child: "Launched" }],
+        }),
+      };
+      stack.defer(() => delete window.subchatTree);
+      vi.mocked(useProjects).mockReturnValue([home]);
+      vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([home.environmentId]));
+      vi.mocked(useQuietThreadShells).mockReturnValue([
+        thread("Launched", "agent"),
+        thread("Task", "agent", task),
+        thread("Finished", "agent", { ...task, settledOverride: "settled" as const }),
+        thread("Main", "user"),
+        thread("Other", "user"),
+      ]);
+      vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      const rows = () =>
+        [
+          ...screen.container.querySelectorAll<HTMLElement>(
+            "[data-thread-item] [data-sidebar-row]",
+          ),
+        ].map((row) => [
+          row.dataset.sidebarRow!.replace(/^.*:/, ""),
+          row.dataset.sidebarParent?.replace(/^.*:/, "") === "Main" ? "Main" : null,
+        ]);
+      await vi.waitFor(() => {
+        expect(rows()[0]).toEqual(["Main", null]);
+        expect(rows().slice(1, 3).toSorted()).toEqual([
+          ["Launched", "Main"],
+          ["Task", "Main"],
+        ]);
+        expect(rows().slice(3)).toEqual([["Other", null]]);
+      });
+      await vi.waitFor(() =>
+        expect(screen.container.querySelector('[data-sidebar-row^="group:"]')).toBeNull(),
+      );
+    },
+  );
+});
+
 describe("showing and hiding sub-chats", () => {
   it("counts the hidden sub-chats of every level by status, and only then", async () => {
     using stack = new DisposableStack();

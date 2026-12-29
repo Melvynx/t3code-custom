@@ -13,17 +13,24 @@ const thread = (id: string, over: object = {}) =>
     id,
     environmentId: "vps",
     runtime: null,
-    source: { createdBy: "agent" },
-    group: { id: "group", name: "🎛️ Work" },
+    archivedAt: null,
+    delegatedFrom: null,
+    lineage: { relationshipToParent: null },
+    source: { createdBy: "agent", lineage: { relationshipToParent: null } },
     latestRun: { runId: "run", status: "running" },
     ...over,
   }) as unknown as EnvironmentThreadShell;
 
 type Load = Parameters<typeof useSubchatCreators>[2];
-function Creators(props: { threads: readonly EnvironmentThreadShell[]; load: Load; local?: null }) {
+const LINKS = { environment: "mac", edges: [{ parent: "main", child: "linked" }] };
+function Creators(props: {
+  threads: readonly EnvironmentThreadShell[];
+  load: Load;
+  links?: typeof LINKS | null;
+}) {
   const creators = useSubchatCreators(
     props.threads,
-    props.local === null ? null : "mac",
+    props.links === undefined ? LINKS : props.links,
     props.load,
   );
   return <output>{JSON.stringify(creators)}</output>;
@@ -37,8 +44,10 @@ const forget = () => {
 const asked = (load: ReturnType<typeof vi.fn<Load>>) =>
   load.mock.calls.map(([call]) => call.input.threadId);
 
-it("reads who created each sub-chat of another machine once, and remembers it", async () => {
-  using _storage = forget();
+it("reads who launched each chat the links leave out once, and remembers it", async () => {
+  using stack = forget();
+  window.subchatTree = { read: async () => null };
+  stack.defer(() => delete window.subchatTree);
   const load = vi.fn<Load>(async ({ input }) =>
     AsyncResult.success(
       input.threadId === "a"
@@ -49,14 +58,17 @@ it("reads who created each sub-chat of another machine once, and remembers it", 
   const threads = [
     thread("a"),
     thread("b"),
-    thread("on this machine", { environmentId: "mac" }),
+    thread("linked", { environmentId: "mac" }),
+    thread("not linked", { environmentId: "mac" }),
     thread("by the user", { source: { createdBy: "user" } }),
     thread("without a message yet", { latestRun: null }),
-    thread("in no sub-chat group", { group: null }),
+    thread("archived", { archivedAt: "2026-12-29T10:00:00.000Z" }),
+    thread("native", { lineage: { relationshipToParent: "subagent" } }),
+    thread("delegated", { delegatedFrom: { environmentId: "mac", threadId: "main" } }),
   ];
-  const known = JSON.stringify({ "vps:a": "mac:main", "vps:b": null });
+  const known = JSON.stringify({ "vps:a": "mac:main", "vps:b": null, "mac:not linked": null });
   {
-    await using screen = await render(<Creators threads={threads} load={load} local={null} />);
+    await using screen = await render(<Creators threads={threads} load={load} links={null} />);
     await expect.element(screen.getByRole("status")).toHaveTextContent("{}");
     expect(load).not.toHaveBeenCalled();
     await screen.rerender(<Creators threads={threads} load={load} />);
@@ -64,7 +76,16 @@ it("reads who created each sub-chat of another machine once, and remembers it", 
   }
   await using screen = await render(<Creators threads={threads} load={load} />);
   await expect.element(screen.getByRole("status")).toHaveTextContent(known);
-  expect(asked(load)).toEqual(["a", "b"]);
+  expect(asked(load)).toEqual(["a", "b", "not linked"]);
+});
+
+it("reads every launched chat in a browser, where nothing gives the links", async () => {
+  using _storage = forget();
+  const load = vi.fn<Load>(async () => AsyncResult.success(null));
+  await using screen = await render(
+    <Creators threads={[thread("a"), thread("b")]} load={load} links={null} />,
+  );
+  await expect.element(screen.getByRole("status")).toHaveTextContent('{"vps:a":null,"vps:b":null}');
 });
 
 it("moves on when a server does not answer, then gives up on that sub-chat", async () => {
