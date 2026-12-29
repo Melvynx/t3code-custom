@@ -1084,7 +1084,7 @@ describe("resolveSidebarStatusSections", () => {
     });
   });
 
-  it("lists a sub-chat with its parent, and lets it raise a request or a parent that is read", () => {
+  it("lists a sub-chat with its parent, in Working while one of them works", () => {
     const parents = new Map([["child", "parent"]]);
     const working = { runtime: runtime("running") };
     const unread = { latestRun: completed("2026-12-25T11:00:00.000Z") };
@@ -1093,10 +1093,49 @@ describe("resolveSidebarStatusSections", () => {
       sectionsOf([thread("parent", parent), thread("child", child)], parents);
 
     expect(tree(working, unread)).toEqual(both("working"));
-    expect(tree(unread, working)).toEqual(both("review"));
+    expect(tree(unread, working)).toEqual(both("working"));
     expect(tree({}, working)).toEqual(both("working"));
     expect(tree({}, unread)).toEqual(both("review"));
     expect(tree(working, { hasPendingApprovals: true })).toEqual(both("request"));
+  });
+
+  it("moves a tree to requests once its sub-chats stop, or at once when a chat is stuck", () => {
+    const parents = new Map([
+      ["runs", "parent"],
+      ["listens", "parent"],
+    ]);
+    // It waits for something the user does outside T3, such as a review in another app.
+    const listens = {
+      hasPendingUserInput: true,
+      pendingBackgroundTasks: [{ needsUserAction: true }],
+    } as unknown as Partial<SidebarStatusThread>;
+    const tree = (
+      runs: Partial<SidebarStatusThread>,
+      other: Partial<SidebarStatusThread>,
+      asking: ReadonlySet<string> = new Set(["parent"]),
+    ) => {
+      const threads = [thread("parent"), thread("runs", runs), thread("listens", other)];
+      const sections = resolveSidebarStatusSections(threads, (t) => t.id, parents, asking);
+      expect(new Set(sections.values()).size).toBe(1);
+      return sections.get("parent");
+    };
+    const working = { runtime: runtime("running") };
+
+    expect(tree(working, listens)).toBe("working");
+    expect(tree(working, {})).toBe("working");
+    expect(tree(working, listens, new Set())).toBe("working");
+    expect(tree({}, listens, new Set())).toBe("request");
+    expect(tree({}, {})).toBe("request");
+    expect(tree(working, { hasPendingUserInput: true }, new Set())).toBe("request");
+    expect(
+      tree(working, {
+        runtime: runtime("failed"),
+        latestRun: {
+          status: "failed",
+          completedAt: "2026-12-25T11:00:00.000Z",
+        } as SidebarStatusThread["latestRun"],
+      }),
+    ).toBe("request");
   });
 
   it("sorts threads on their own when neither started the other", () => {

@@ -1,5 +1,8 @@
 import { resolveProjectFolderDot } from "@t3tools/client-runtime/state/thread-list";
-import type { ThreadListRowStatusInput } from "@t3tools/client-runtime/state/thread-status";
+import {
+  resolveThreadListRowStatus,
+  type ThreadListRowStatusInput,
+} from "@t3tools/client-runtime/state/thread-status";
 
 export const SIDEBAR_STATUS_SECTIONS = ["request", "review", "done", "working"] as const;
 export type SidebarStatusSection = (typeof SIDEBAR_STATUS_SECTIONS)[number];
@@ -26,10 +29,9 @@ export function sidebarStatusRoot(key: string, parents: ReadonlyMap<string, stri
 }
 
 /**
- * Each thread's section by key. Sub-chats list under their parent, so a tree shares one section:
- * its root's, unless a sub-chat needs the user or the root is read and a sub-chat has more to say.
- * `asking` holds finished threads whose last reply asks the user something in plain text. A
- * sub-chat's reply goes to its parent, so only the root's counts.
+ * Each thread's section by key, one per tree: Working while any chat in it works, unless one is
+ * stuck on an answer or a failure in T3. `asking` holds the finished threads whose last reply asks
+ * something in plain text; a sub-chat's goes to its parent, so only the root's counts.
  */
 export function resolveSidebarStatusSections<T extends ThreadListRowStatusInput>(
   threads: readonly T[],
@@ -37,37 +39,37 @@ export function resolveSidebarStatusSections<T extends ThreadListRowStatusInput>
   parents: ReadonlyMap<string, string>,
   asking: ReadonlySet<string> = new Set(),
 ): Map<string, SidebarStatusSection> {
-  const own = new Map<string, SidebarStatusSection>();
-  const inTree = new Map<string, Set<SidebarStatusSection>>();
+  const trees = new Map<string, Set<SidebarStatusSection | "stuck">>();
+  const rootByKey = new Map<string, string>();
   for (const thread of threads) {
     const key = keyOf(thread);
+    const root = sidebarStatusRoot(key, parents);
+    rootByKey.set(key, root);
+    const tree = trees.get(root) ?? new Set();
+    trees.set(root, tree);
     const dot = resolveProjectFolderDot([thread]);
     const finished = dot === null || dot === "unread";
-    const section =
-      finished && asking.has(key) && !parents.has(key)
-        ? "request"
-        : dot === null
-          ? "done"
-          : SECTION_BY_DOT[dot];
-    own.set(key, section);
-    const root = sidebarStatusRoot(key, parents);
-    inTree.set(root, (inTree.get(root) ?? new Set()).add(section));
+    if (finished && asking.has(key) && !parents.has(key)) tree.add("request");
+    else if (dot === null) tree.add("done");
+    else {
+      const section = SECTION_BY_DOT[dot];
+      const stuck = section === "request" && resolveThreadListRowStatus(thread) !== "action";
+      tree.add(stuck ? "stuck" : section);
+    }
   }
   const sections = new Map<string, SidebarStatusSection>();
-  for (const key of own.keys()) {
-    const root = sidebarStatusRoot(key, parents);
-    const tree = inTree.get(root)!;
-    const rootSection = own.get(root) ?? "done";
+  for (const [key, root] of rootByKey) {
+    const tree = trees.get(root)!;
     sections.set(
       key,
-      tree.has("request")
+      tree.has("stuck")
         ? "request"
-        : rootSection !== "done"
-          ? rootSection
-          : tree.has("review")
-            ? "review"
-            : tree.has("working")
-              ? "working"
+        : tree.has("working")
+          ? "working"
+          : tree.has("request")
+            ? "request"
+            : tree.has("review")
+              ? "review"
               : "done",
     );
   }
