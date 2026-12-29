@@ -301,7 +301,8 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
     <ComposerBanner.Root
       ref={drawerRef}
       tabIndex={-1}
-      className="flex min-h-0 flex-col focus:outline-none after:shrink-0"
+      // The command menu's padding, so both menus and the tray under the card share one text edge.
+      className="flex min-h-0 flex-col px-2 [--composer-banner-padding-block:--spacing(2)] focus:outline-none after:shrink-0"
       data-composer-stash-drawer="true"
     >
       {entries.length === 0 ? (
@@ -377,7 +378,7 @@ function StashRow(props: {
       data-active={highlighted || undefined}
       data-stash-entry={entry.id}
       className={cn(
-        "relative flex min-h-8 items-center gap-3 rounded-lg px-2 py-1 pointer-coarse:min-h-11 pointer-coarse:pe-2.5",
+        "relative flex min-h-7.5 items-center gap-3 rounded-lg px-2 py-1 pointer-coarse:min-h-11 pointer-coarse:pe-2.5",
         highlighted &&
           "bg-accent text-accent-foreground dark:not-forced-colors:bg-foreground/8 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
       )}
@@ -456,7 +457,7 @@ function StashRow(props: {
         </span>
       ) : null}
       {/* Delete takes the time's place on the highlighted row; touch has no highlight, so it shows both. */}
-      <span className="grid shrink-0 items-center justify-items-end *:col-start-1 *:row-start-1 pointer-coarse:flex pointer-coarse:gap-1">
+      <span className="-my-1 grid shrink-0 items-center justify-items-end *:col-start-1 *:row-start-1 pointer-coarse:flex pointer-coarse:gap-1">
         <time
           dateTime={entry.createdAt}
           className={cn(

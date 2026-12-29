@@ -237,12 +237,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
      by the composer, its context strip and attached banners. */
   --shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
   --shadow-composer-dark: 0 14px 32px -18px rgb(0 0 0 / 75%);
+  /* The tray under the card and the menus above it share these. */
+  --shadow-composer-tray: 0 6px 16px -10px rgb(0 0 0 / 35%);
+  --radius-composer-tray: 0.875rem;
   /* Overlap the lower toolbar backdrop by one pixel to cover the composer seam. */
   --spacing-composer-seam: calc(var(--spacing) * 4 - 1px);
   /* Dark-mode shade where an attached surface meets the composer: 10px of
      shadow fading away from the seam. Inline, so the offsets resolve on the
      element. below: the context strip under the composer (1rem seam, faint
-     white fill). above: an attached banner over it (its tint on top). */
+     white fill). */
   --background-image-composer-seam-below:
     linear-gradient(
       to bottom,
@@ -251,14 +254,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       transparent calc(1rem + 10px)
     ),
     linear-gradient(rgb(255 255 255 / 1%), rgb(255 255 255 / 1%));
-  --background-image-composer-seam-above:
-    linear-gradient(var(--chat-composer-attached-tint), var(--chat-composer-attached-tint)),
-    linear-gradient(
-      to top,
-      transparent 0 var(--chat-composer-attachment-overlap),
-      var(--chat-composer-attached-seam, rgb(0 0 0 / 18%)) var(--chat-composer-attachment-overlap),
-      transparent calc(var(--chat-composer-attachment-overlap) + 10px)
-    );
   --color-zinc-25: oklch(99.2% 0 0);
   --animate-skeleton: skeleton 2.4s infinite;
   /* Duty-cycled indicator animations: long holds with stepped ramps, so the
@@ -3111,22 +3106,27 @@ code {
 /* Melvyn's build: the row under the composer is a tray tucked under the card (rounded bottom,
    inset sides, same outline), so it reads as one object on any background instead of a grey slab. */
 .composer-context-tray {
+  /* ComposerBanner's Surface repeats this fill. The side padding leaves out the border, so the
+     text starts where the menus' text does. */
   margin: -0.875rem 0.75rem 0;
-  padding: 1.125rem 0.5rem 0.25rem;
+  padding: 1.125rem calc(0.5rem - 1px) 0.25rem;
   border: 1px solid var(--chat-composer-contrast-outline, rgb(0 0 0 / 8%));
   border-top: 0;
-  border-radius: 0 0 0.875rem 0.875rem;
+  border-radius: 0 0 var(--radius-composer-tray) var(--radius-composer-tray);
   background: color-mix(
     in srgb,
-    color-mix(in srgb, var(--chat-composer-glass-surface, var(--card)) 55%, var(--background))
-      94%,
+    color-mix(in srgb, var(--chat-composer-glass-surface, var(--card)) 55%, var(--background)) 94%,
     transparent
   );
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 35%);
+  box-shadow: var(--shadow-composer-tray);
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background: color-mix(in srgb, var(--chat-composer-glass-surface, var(--card)) 55%, var(--background));
+    background: color-mix(
+      in srgb,
+      var(--chat-composer-glass-surface, var(--card)) 55%,
+      var(--background)
+    );
   }
 }

@@ -13,7 +13,7 @@ import type { MessageResolver } from "../i18n/messages";
 const twMerge = extendTailwindMerge({
   extend: {
     theme: { text: ["2xs", "3xs", "4xs", "5xs"] },
-    classGroups: { "bg-image": [{ bg: ["composer-seam-below", "composer-seam-above"] }] },
+    classGroups: { "bg-image": [{ bg: ["composer-seam-below"] }] },
   },
 });
 
