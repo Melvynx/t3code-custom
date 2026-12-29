@@ -140,7 +140,8 @@ export function ComposerControlsBar(props: {
     overflowShowsPermissions,
     pickerOwnsModeShortcut,
   } = resolveComposerControlsOwnership({
-    matchesDefault: props.permissionsShownInStrip,
+    // Melvyn's build: full access is the norm, so only another mode shows. The model picker changes it.
+    matchesDefault: props.permissionsShownInStrip || compatibleRuntimeMode === "full-access",
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
   });

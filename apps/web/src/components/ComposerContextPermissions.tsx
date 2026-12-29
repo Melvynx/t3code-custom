@@ -57,6 +57,8 @@ export function ComposerContextPermissions(props: {
   const [open, setOpen] = useComposerMenuState(use(HiddenThreadContext));
   const { icon: Icon } = runtimeModeConfig[mode];
   const label = messages(runtimeModeConfig[mode].label);
+  // Melvyn's build: full access is the norm, so only another mode is named. The model picker changes it.
+  if (mode === "full-access") return null;
   return (
     <Menu open={open} onOpenChange={setOpen}>
       <SharedTooltipTrigger
