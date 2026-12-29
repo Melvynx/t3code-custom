@@ -1,6 +1,6 @@
 import { useHideEmptyProjects } from "~/hooks/useHideEmptyProjects";
 import { useSidebarView } from "~/hooks/useSidebarView";
-import { useSubchatLinks, useSubchatTree } from "./sidebar/useSubchatTree";
+import { subchatRoots, useSubchatLinks, useSubchatTree } from "./sidebar/useSubchatTree";
 import type { Relations } from "./sidebar/subchatTree";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -663,10 +663,20 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
+  // A sub-chat stays under its parent, even when it works in another project.
+  const subchatHomes = subchatRoots(
+    folderGroups === null ? EMPTY_THREADS : activeThreads,
+    subchatLinks,
+  );
   const projectFolders =
     folderGroups === null
       ? null
-      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
+      : groupSidebarThreadsByProject(
+          folderGroups,
+          activeThreads,
+          keepEmpty,
+          (thread) => subchatHomes.get(threadShellKey(thread)) ?? thread,
+        ).map((folder) => {
           const collapsed = !resolveProjectExpanded(
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
@@ -4179,6 +4189,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       section: SidebarSection,
                       // The tree row of the project folder this row sits in.
                       folderRow?: string,
+                      // Listed under its parent, away from its own project's folder.
+                      awayFromProject?: boolean,
                     ) => {
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
@@ -4203,6 +4215,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           key={threadKey}
                           branch={tree.rows.get(threadKey)}
                           toggleBranch={tree.toggle}
+                          awayFromProject={awayFromProject}
                           sortableId={threadKey}
                           contextDrag={isContextDrag}
                           sortableDisabled={
@@ -4334,8 +4347,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     ];
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
-                        // Status sections list a group's threads by status, so it has no heading.
-                        if (statusSections !== null && item.section === "active") continue;
+                        // Folders and status sections draw a group's threads themselves, so its heading
+                        // would stand alone below them.
+                        if (activeFolds !== null && item.section === "active") continue;
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
                         const pinTargets = groupPinTargets(outline);
@@ -4477,10 +4491,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           );
                           const localKeys = new Set(folder.threads.map(threadShellKey));
                           for (const key of tree.visibleKeys([...localKeys])) {
-                            if (localKeys.has(key))
-                              items.push(
-                                renderThreadRow(threadByKey.get(key)!, "active", folderRow),
-                              );
+                            if (!localKeys.has(key)) continue;
+                            const thread = threadByKey.get(key)!;
+                            items.push(
+                              renderThreadRow(
+                                thread,
+                                "active",
+                                folderRow,
+                                !folder.group.memberProjectRefs.some(
+                                  (ref) =>
+                                    ref.environmentId === thread.environmentId &&
+                                    ref.projectId === thread.projectId,
+                                ),
+                              ),
+                            );
                           }
                           if (showMore || folder.canShowLess) {
                             items.push(

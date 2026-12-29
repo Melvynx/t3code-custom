@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { type EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { sidebarStatusRoot } from "./sidebarStatusSections";
 import { arrangeTree, type Relations, type Branch } from "./subchatTree";
 
 type Group = { members: readonly EnvironmentThreadShell[]; group: { name: string } };
@@ -59,6 +60,19 @@ export function subchatParents(
       parents.set(keyOf(thread), keyOf(parent));
   }
   return parents;
+}
+
+/** The top parent of each sub-chat, by the sub-chat's key. */
+export function subchatRoots(
+  threads: readonly EnvironmentThreadShell[],
+  links: Relations | null,
+): Map<string, EnvironmentThreadShell> {
+  const parents = subchatParents(threads, links);
+  const roots = new Map<string, EnvironmentThreadShell>();
+  if (!parents.size) return roots;
+  const byKey = new Map(threads.map((thread) => [keyOf(thread), thread]));
+  for (const key of parents.keys()) roots.set(key, byKey.get(sidebarStatusRoot(key, parents))!);
+  return roots;
 }
 
 export function useSubchatTree(

@@ -889,6 +889,8 @@ type SidebarThreadRowProps = {
   /** Outline rows: the last row ends the group's connector line. */
   branch?: import("./subchatTree").Branch | undefined;
   toggleBranch?: (key: string) => void;
+  /** A sub-chat listed under its parent in another project's folder: its own project's icon shows. */
+  awayFromProject?: boolean | undefined;
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
   followsGroupDrag?: boolean | undefined;
@@ -1949,8 +1951,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const multiline = variant === "folder-multiline" || outline;
     const inStatus = variant === "status";
     const inFolder = variant === "folder" || inStatus || multiline;
-    // A sub-chat hangs from its parent's row, which already shows the project.
-    const leadsWithProject = inStatus && !props.branch?.depth;
+    // A sub-chat hangs from its parent's row, which already shows the project. In a folder, only a
+    // sub-chat of another project shows one, in the room left of its title.
+    const leadsWithProject = inStatus
+      ? !props.branch?.depth
+      : variant === "folder" && props.awayFromProject === true;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -2104,6 +2109,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   "flex shrink-0 items-center transition-opacity",
                   inStatus && "w-4",
                   !inStatus &&
+                    !props.awayFromProject &&
                     (!props.isActive || variantAction === "unsettle") &&
                     DIMMED_PROJECT_ICON_CLASS_NAME,
                 )}

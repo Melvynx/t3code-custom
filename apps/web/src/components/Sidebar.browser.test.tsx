@@ -1856,6 +1856,66 @@ describe("sidebar status view", () => {
   });
 });
 
+describe("sidebar sub-chats", () => {
+  it("lists a sub-chat under its parent when it works in another project, with that project's icon", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+    window.localStorage.removeItem("t3.sidebar.view");
+
+    const projects = [project("brain"), project("video")];
+    const thread = (id: string, projectIndex: number, grouped: boolean) =>
+      makeThreadFixture({
+        environmentId: projects[projectIndex]!.environmentId,
+        id: ThreadId.make(id),
+        projectId: projects[projectIndex]!.id,
+        title: id,
+        ...(grouped ? { group: { id: "ads", name: "🎛️ Ads" } } : {}),
+      });
+    window.subchatTree = {
+      read: async () => ({
+        environment: projects[0]!.environmentId,
+        edges: [{ parent: "Main", child: "Montage" }],
+      }),
+    };
+    stack.defer(() => delete window.subchatTree);
+    vi.mocked(useProjects).mockReturnValue(projects);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(
+      new Set(projects.map((entry) => entry.environmentId)),
+    );
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      thread("Montage", 1, true),
+      thread("Main", 0, true),
+      thread("Unrelated", 1, false),
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const rows = () =>
+      [
+        ...screen.container.querySelectorAll<HTMLElement>(
+          '[data-testid="sidebar-project-folder"], [data-testid="sidebar-row-folder"]',
+        ),
+      ].map((row) =>
+        row.dataset.testid === "sidebar-project-folder"
+          ? "folder"
+          : row.dataset.sidebarRow!.replace(/^.*:/, ""),
+      );
+    await vi.waitFor(() =>
+      expect(rows()).toEqual(["folder", "Main", "Montage", "folder", "Unrelated"]),
+    );
+    const row = (id: string) =>
+      screen.container.querySelector<HTMLElement>(`[data-sidebar-row$=":${id}"]`)!;
+    expect(row("Montage").dataset.sidebarParent).toBe(row("Main").dataset.sidebarRow);
+    expect(row("Montage").querySelector('[data-slot="project-monogram"]')).not.toBeNull();
+    expect(row("Unrelated").querySelector('[data-slot="project-monogram"]')).toBeNull();
+  });
+});
+
 describe("sidebar thread hover card", () => {
   it("lays a right-to-left machine name out right to left", async () => {
     using stack = new DisposableStack();

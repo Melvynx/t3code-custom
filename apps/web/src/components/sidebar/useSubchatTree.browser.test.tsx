@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import { type Relations } from "./subchatTree";
-import { useSubchatTree } from "./useSubchatTree";
+import { subchatRoots, useSubchatTree } from "./useSubchatTree";
 
 const thread = (id: string) =>
   ({
@@ -42,4 +42,20 @@ it("reveals a collapsed sub-chat when it is opened, and lets it collapse again",
   await expect.element(rows).toHaveTextContent("env:parent env:child");
   await toggle.click();
   await expect.element(rows).not.toHaveTextContent("env:child");
+});
+
+it("finds the top parent of a sub-chat, and none across two groups", () => {
+  const chain = { ...links, edges: [...links.edges, { parent: "child", child: "grandchild" }] };
+  const other = {
+    ...thread("elsewhere"),
+    group: { id: "other", name: "🎛️ Other" },
+  } as unknown as EnvironmentThreadShell;
+  const roots = subchatRoots([thread("grandchild"), thread("child"), thread("parent"), other], {
+    ...chain,
+    edges: [...chain.edges, { parent: "parent", child: "elsewhere" }],
+  } as Relations);
+  expect([...roots].map(([key, root]) => [key, root.id])).toEqual([
+    ["env:grandchild", "parent"],
+    ["env:child", "parent"],
+  ]);
 });

@@ -1190,6 +1190,8 @@ export function groupSidebarThreadsByProject<
   groups: readonly TGroup[],
   threads: readonly TThread[],
   keepEmpty: (group: TGroup) => boolean,
+  // The thread whose project decides the folder: a sub-chat is listed with its parent.
+  homeOf: (thread: TThread) => TThread = (thread) => thread,
 ): Array<{ group: TGroup; threads: TThread[] }> {
   const folders = groups.map((group) => ({ group, threads: [] as TThread[] }));
   const folderByProject = new Map<string, (typeof folders)[number]>();
@@ -1199,7 +1201,11 @@ export function groupSidebarThreadsByProject<
     }
   }
   for (const thread of threads) {
-    folderByProject.get(`${thread.environmentId}:${thread.projectId}`)?.threads.push(thread);
+    const home = homeOf(thread);
+    const folder =
+      folderByProject.get(`${home.environmentId}:${home.projectId}`) ??
+      folderByProject.get(`${thread.environmentId}:${thread.projectId}`);
+    folder?.threads.push(thread);
   }
   return folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
 }

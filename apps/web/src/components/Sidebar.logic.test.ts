@@ -1017,6 +1017,24 @@ describe("groupSidebarThreadsByProject", () => {
       { projectKey: "fleet", threads: [] },
     ]);
   });
+
+  it("lists a sub-chat in its parent's folder, or in its own when the parent's is not shown", () => {
+    const refs = (name: string) => ({
+      environmentId: localEnvironmentId,
+      projectId: ProjectId.make(name),
+    });
+    const parent = { id: "parent", ...refs("brain") };
+    const child = { id: "child", ...refs("video") };
+    const folders = (names: string[]) =>
+      groupSidebarThreadsByProject(
+        names.map((name) => ({ projectKey: name, memberProjectRefs: [refs(name)] })),
+        [parent, child],
+        () => false,
+        (thread) => (thread === child ? parent : thread),
+      ).map((folder) => [folder.group.projectKey, folder.threads.map((thread) => thread.id)]);
+    expect(folders(["brain", "video"])).toEqual([["brain", ["parent", "child"]]]);
+    expect(folders(["video"])).toEqual([["video", ["child"]]]);
+  });
 });
 
 describe("resolveSidebarStatusSections", () => {
