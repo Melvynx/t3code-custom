@@ -68,7 +68,7 @@ import {
 import { resizeSnapShotSource } from "../../lib/snapShotSource";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../../terminalUiStateStore";
-import { toastManager } from "../ui/toast";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { useComposerTriggerState } from "./useComposerTriggerState";
 import {
   type Dispatch,
@@ -89,6 +89,8 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 const OPEN_MODAL_DIALOG_SELECTOR =
   ':is([data-slot="dialog-popup"], [data-slot="media-dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="command-dialog-popup"], [data-slot="sidebar"][data-mobile="true"]):is([data-open],[data-ending-style])';
 const OPEN_SHEET_SELECTOR = '[data-slot="sheet-popup"]:is([data-open],[data-ending-style])';
+
+const UNDO_DELETE_MS = 10_000;
 
 export interface QueuedMessageStashMove {
   readonly unstash: () => void;
@@ -212,6 +214,7 @@ export function useComposerStash(input: {
   const stashQueue = usePromptStashStore((state) => state.entries);
   const stashEntryToQueue = usePromptStashStore((state) => state.stashEntry);
   const takeStashEntry = usePromptStashStore((state) => state.takeEntry);
+  const putBackStashEntry = usePromptStashStore((state) => state.putBackEntry);
   const finalizeStashEntryImages = usePromptStashStore((state) => state.finalizeEntryImages);
 
   const pulseStashBadge = () => {
@@ -621,14 +624,34 @@ export function useComposerStash(input: {
       closeStashMenu();
     }
     if (durable && removed) {
-      for (const file of removed.files ?? []) {
-        forgetVoiceRecording(file.name);
-        releasePersistedAttachmentUpload({
-          id: file.id,
-          environmentId: file.environmentId,
-          attachmentId: file.attachmentId,
-        });
-      }
+      let undone = false;
+      const toastId = toastManager.add({
+        ...stackedThreadToast({
+          type: "success",
+          title: m(msg("Stashed prompt deleted")),
+          timeout: UNDO_DELETE_MS,
+          actionProps: {
+            children: m(msg("Undo")),
+            onClick: () => {
+              undone = true;
+              toastManager.close(toastId);
+              putBackStashEntry(removed);
+            },
+          },
+        }),
+        // Undo needs the files, so they go once it is no longer offered.
+        onClose: () => {
+          if (undone) return;
+          for (const file of removed.files ?? []) {
+            forgetVoiceRecording(file.name);
+            releasePersistedAttachmentUpload({
+              id: file.id,
+              environmentId: file.environmentId,
+              attachmentId: file.attachmentId,
+            });
+          }
+        },
+      });
     }
     if (!durable) {
       toastManager.add({

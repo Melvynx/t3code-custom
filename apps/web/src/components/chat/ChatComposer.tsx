@@ -5045,6 +5045,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     ) : null;
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
+  const stashShortcutLabel = shortcutLabelForCommand(keybindings, "composer.stash", {
+    context: { terminalFocus: false, terminalOpen, modelPickerOpen: false },
+  });
   const alternateSendShortcutLabel = shortcutLabelForCommand(
     keybindings,
     "composer.sendAlternate",
@@ -5164,12 +5167,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </ComposerBanner.Attachment>
           ) : null}
         </ComposerBanner.Column>
-        <ComposerStashBadge
-          count={stashQueue.length}
-          menuOpen={isStashMenuOpen}
-          pulseKey={stashPulseKey}
-          onToggleMenu={toggleStashMenuStable}
-        />
       </ComposerBanner.Dock>
       {showComposerAttachAction && !speechInput.freezesEditor ? (
         <ComposerAttachInput
@@ -5313,13 +5310,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     environmentId={environmentId}
                     composerFormRef={composerFormRef}
                     entries={stashQueue}
-                    stashShortcutLabel={shortcutLabelForCommand(keybindings, "composer.stash", {
-                      context: {
-                        terminalFocus: false,
-                        terminalOpen,
-                        modelPickerOpen: false,
-                      },
-                    })}
+                    stashShortcutLabel={stashShortcutLabel}
                     onRestore={restoreStashEntryStable}
                     onDelete={deleteStashEntryStable}
                     onClose={closeStashMenu}
@@ -5619,6 +5610,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       keepFullHistory={props.keepFullHistory}
                       onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                     >
+                      <ComposerStashBadge
+                        count={stashQueue.length}
+                        menuOpen={isStashMenuOpen}
+                        pulseKey={stashPulseKey}
+                        shortcutLabel={stashShortcutLabel}
+                        onToggleMenu={toggleStashMenuStable}
+                      />
                       {speechControls}
                       <VoiceInputSetup
                         environmentId={speechInput.transcriptionEnvironmentId}

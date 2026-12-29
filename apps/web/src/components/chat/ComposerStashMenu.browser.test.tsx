@@ -14,14 +14,16 @@ function Composer({
   dialog = false,
   disabled = false,
   initialOpen = true,
+  ids = ["first", "second"],
 }: {
   dialog?: boolean;
   disabled?: boolean;
   initialOpen?: boolean;
+  ids?: string[];
 }) {
   const composerFormRef = useRef<HTMLFormElement>(null);
   const [entries, setEntries] = useState(
-    ["first", "second"].map((id) => ({
+    ids.map((id) => ({
       id,
       createdAt: "2026-10-01T00:00:00.000Z",
       prompt: `${id} prompt`,
@@ -137,6 +139,15 @@ it("ignores Shift and Alt on Mod+Backspace while still deleting on plain Mod+Bac
 
   await press("{Meta>}{Backspace}{/Meta}");
   await expect.element(stash()).not.toBeInTheDocument();
+});
+
+it("highlights the next prompt after a delete, so Enter restores it", async () => {
+  await using _screen = await render(<Composer ids={["first", "second", "third"]} />);
+  await focus(editor().element());
+  await press("{ArrowDown}{Control>}{Backspace}{/Control}");
+  await expect.element(stash().getByText("second prompt")).not.toBeInTheDocument();
+  await press("{Enter}");
+  await expect.element(editor()).toHaveValue("third prompt");
 });
 
 it("keeps a stashed Arabic prompt right-to-left when it holds a tilde-fenced code block", () => {

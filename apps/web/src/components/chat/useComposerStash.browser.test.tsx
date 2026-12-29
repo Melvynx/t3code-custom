@@ -1,6 +1,7 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { toKindScopedComposerContextId } from "@t3tools/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import {
@@ -17,7 +18,7 @@ import {
   writePromptStashStorageForTest,
 } from "../../promptStashStore";
 import { readVoiceRecording, saveVoiceRecording } from "../../lib/voiceRecordingStore";
-import { ToastProvider } from "../ui/toast";
+import { ToastProvider, toastManager } from "../ui/toast";
 import { type QueuedMessageStashMove, useComposerStash } from "./useComposerStash";
 
 vi.mock(import("../../lib/attachmentUploadQueue"), async (importOriginal) => ({
@@ -335,7 +336,7 @@ function DeleteHarness({ input }: { input: StashInput }) {
   );
 }
 
-it("deletes a stashed voice recording's saved bytes with its stash entry", async () => {
+it("deletes a stashed voice recording's saved bytes once Undo is no longer offered", async () => {
   const target = DraftId.make("stash-delete-recording");
   using _stash = {
     [Symbol.dispose]: () => {
@@ -373,12 +374,23 @@ it("deletes a stashed voice recording's saved bytes with its stash entry", async
     </ToastProvider>,
   );
 
-  await act(() => {
-    screen.container.querySelector("button")!.click();
-  });
-
+  const deleteEntry = () =>
+    act(() => {
+      screen.container.querySelector("button")!.click();
+    });
+  await deleteEntry();
   expect(usePromptStashStore.getState().entries).toEqual([]);
+
+  await userEvent.click(page.getByRole("button", { name: "Undo" }));
+  expect(usePromptStashStore.getState().entries.map((entry) => entry.id)).toEqual([
+    "stash-recording",
+  ]);
+  expect(await readVoiceRecording(saved)).not.toBeNull();
+
+  await deleteEntry();
+  await act(() => toastManager.close());
   await vi.waitFor(async () => expect(await readVoiceRecording(saved)).toBeNull());
+  expect(usePromptStashStore.getState().entries).toEqual([]);
 });
 
 it("keeps a recording another tab's saved draft names", async () => {

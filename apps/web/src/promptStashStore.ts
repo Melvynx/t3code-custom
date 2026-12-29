@@ -250,6 +250,8 @@ interface PromptStashStoreState {
   };
   /** durable=false means removal was not persisted and reload would restore the entry. */
   takeEntry: (entryId: string) => { entry: PromptStashEntry | null; durable: boolean };
+  /** Undoes a `takeEntry`: the entry returns to its place, newest first. */
+  putBackEntry: (entry: PromptStashEntry) => void;
   /** attached=false means the entry disappeared while encoding, so images could not be saved. */
   finalizeEntryImages: (
     entryId: string,
@@ -293,6 +295,19 @@ export const usePromptStashStore = create<PromptStashStoreState>()((set, get) =>
     endOwnEncoding(entryId);
     set(() => ({ entries: nextEntries }));
     return { entry, durable };
+  },
+  putBackEntry: (entry) => {
+    const entries = latestEntries(get().entries);
+    if (entries.some((candidate) => candidate.id === entry.id)) return;
+    const older = entries.findIndex((candidate) => candidate.createdAt < entry.createdAt);
+    // Taking the entry ended its image save, so those images are reported as missing.
+    const nextEntries = entries.toSpliced(
+      older === -1 ? entries.length : older,
+      0,
+      clearOrphanedPendingImages(entry),
+    );
+    persistEntries(nextEntries);
+    set(() => ({ entries: nextEntries }));
   },
   finalizeEntryImages: (entryId, images) => {
     const entries = latestEntries(get().entries);
