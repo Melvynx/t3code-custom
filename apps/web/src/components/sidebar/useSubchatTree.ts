@@ -39,46 +39,86 @@ export function useSubchatLinks(threads: readonly EnvironmentThreadShell[]) {
   return links;
 }
 
-/** Each sub-chat's parent by key, among threads of one group on this machine. */
+/**
+ * Each sub-chat's parent by key, among the threads of one 🎛 group, which can spread over machines.
+ * Only this machine's links can be read. On another one, a thread an agent created goes under the
+ * chat that leads the group: the oldest one the user started.
+ */
 export function subchatParents(
   threads: readonly EnvironmentThreadShell[],
   links: Relations | null,
-): Map<string, string> {
+): ReadonlyMap<string, string> {
   const parents = new Map<string, string>();
   if (!links) return parents;
-  const creator = new Map(links.edges.map((edge) => [edge.child, edge.parent]));
-  const byId = new Map<string, EnvironmentThreadShell>();
-  const mixedGroups = new Set<string>();
+  const creator = new Map(
+    links.edges.map(({ child, parent, parentEnvironment }) => [
+      `${links.environment}:${child}`,
+      `${parentEnvironment ?? links.environment}:${parent}`,
+    ]),
+  );
+  const groups = new Map<string, EnvironmentThreadShell[]>();
   for (const thread of threads) {
     if (!thread.group?.name.startsWith("🎛")) continue;
-    if (thread.environmentId === links.environment) byId.set(thread.id, thread);
-    else mixedGroups.add(thread.group.id);
+    const members = groups.get(thread.group.id);
+    if (members) members.push(thread);
+    else groups.set(thread.group.id, [thread]);
   }
-  for (const thread of byId.values()) {
-    const parent = byId.get(creator.get(thread.id) ?? "");
-    if (parent && parent.group?.id === thread.group?.id && !mixedGroups.has(parent.group!.id))
-      parents.set(keyOf(thread), keyOf(parent));
+  for (const members of groups.values()) {
+    const keys = new Set(members.map(keyOf));
+    const lead = members
+      .filter((thread) => thread.source.createdBy === "user")
+      .reduce<EnvironmentThreadShell | null>(
+        (oldest, thread) =>
+          oldest === null || thread.createdAt < oldest.createdAt ? thread : oldest,
+        null,
+      );
+    for (const thread of members) {
+      const key = keyOf(thread);
+      const guessed =
+        lead !== null &&
+        thread.environmentId !== links.environment &&
+        thread.source.createdBy === "agent"
+          ? keyOf(lead)
+          : undefined;
+      const parent = creator.get(key) ?? guessed;
+      if (parent !== undefined && keys.has(parent)) parents.set(key, parent);
+    }
   }
   return parents;
+}
+
+/** The parents of `threads` that are listed with them. */
+export function parentsAmong(
+  threads: readonly EnvironmentThreadShell[],
+  parents: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const among = new Map<string, string>();
+  if (!parents.size) return among;
+  const keys = new Set(threads.map(keyOf));
+  for (const key of keys) {
+    const parent = parents.get(key);
+    if (parent !== undefined && keys.has(parent)) among.set(key, parent);
+  }
+  return among;
 }
 
 /** The top parent of each sub-chat, by the sub-chat's key. */
 export function subchatRoots(
   threads: readonly EnvironmentThreadShell[],
-  links: Relations | null,
+  parents: ReadonlyMap<string, string>,
 ): Map<string, EnvironmentThreadShell> {
-  const parents = subchatParents(threads, links);
+  const among = parentsAmong(threads, parents);
   const roots = new Map<string, EnvironmentThreadShell>();
-  if (!parents.size) return roots;
+  if (!among.size) return roots;
   const byKey = new Map(threads.map((thread) => [keyOf(thread), thread]));
-  for (const key of parents.keys()) roots.set(key, byKey.get(sidebarStatusRoot(key, parents))!);
+  for (const key of among.keys()) roots.set(key, byKey.get(sidebarStatusRoot(key, among))!);
   return roots;
 }
 
 export function useSubchatTree(
   groups: ReadonlyMap<string, Group>,
   route: string | null,
-  links: Relations | null,
+  parentByKey: ReadonlyMap<string, string>,
 ) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const candidates = [...groups.entries()].filter(([, g]) => g.group.name.startsWith("🎛"));
@@ -86,27 +126,14 @@ export function useSubchatTree(
   const order = new Map<string, string[]>();
   const parentOf = new Map<string, string>();
   const owners = new Map<string, string>();
-  if (links) {
-    const creator = new Map(links.edges.map((edge) => [edge.child, edge.parent]));
-    for (const [id, g] of candidates) {
-      if (!g.members.every((t) => t.environmentId === links.environment)) continue;
-      const keys = new Map<string, string>(
-        g.members.map((t) => [t.id, scopedThreadKey(scopeThreadRef(t.environmentId, t.id))]),
-      );
-      const parents = new Map<string, string>();
-      for (const [tid, key] of keys) {
-        const parent = keys.get(creator.get(tid) ?? "");
-        if (parent) {
-          parents.set(key, parent);
-          parentOf.set(key, parent);
-        }
-      }
-      if (!parents.size) continue;
-      const tree = arrangeTree([...keys.values()], parents, closed);
-      order.set(id, [...tree.keys()]);
-      for (const key of keys.values()) owners.set(key, id);
-      for (const [key, row] of tree) rows.set(key, row);
-    }
+  for (const [id, g] of candidates) {
+    const parents = parentsAmong(g.members, parentByKey);
+    if (!parents.size) continue;
+    for (const [key, parent] of parents) parentOf.set(key, parent);
+    const tree = arrangeTree(g.members.map(keyOf), parents, closed);
+    order.set(id, [...tree.keys()]);
+    for (const thread of g.members) owners.set(keyOf(thread), id);
+    for (const [key, row] of tree) rows.set(key, row);
   }
   const toggle = (key: string) =>
     setClosed((prev) => {

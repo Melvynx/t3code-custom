@@ -1,7 +1,11 @@
 import { useHideEmptyProjects } from "~/hooks/useHideEmptyProjects";
 import { useSidebarView } from "~/hooks/useSidebarView";
-import { subchatRoots, useSubchatLinks, useSubchatTree } from "./sidebar/useSubchatTree";
-import type { Relations } from "./sidebar/subchatTree";
+import {
+  subchatParents,
+  subchatRoots,
+  useSubchatLinks,
+  useSubchatTree,
+} from "./sidebar/useSubchatTree";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -556,7 +560,8 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Splits active threads into status sections instead of project folders.
   readonly statusView: boolean;
-  readonly subchatLinks: Relations | null;
+  /** Each sub-chat's parent, by key. */
+  readonly subchatParentByKey: ReadonlyMap<string, string>;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
 }) {
@@ -572,7 +577,7 @@ function useSidebarThreads(input: {
     departingThreadKey,
     folderGroups,
     statusView,
-    subchatLinks,
+    subchatParentByKey,
     keepEmptyFolders: keepEmpty,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
@@ -666,7 +671,7 @@ function useSidebarThreads(input: {
   // A sub-chat stays under its parent, even when it works in another project.
   const subchatHomes = subchatRoots(
     folderGroups === null ? EMPTY_THREADS : activeThreads,
-    subchatLinks,
+    subchatParentByKey,
   );
   const projectFolders =
     folderGroups === null
@@ -707,7 +712,7 @@ function useSidebarThreads(input: {
     enabled: statusView,
     threads: activeThreads,
     routeThreadKey: routeRowThreadKey,
-    subchatLinks,
+    subchatParents: subchatParentByKey,
   });
   const orderedThreads = [
     ...pinnedThreads,
@@ -1288,7 +1293,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
-  const subchatLinks = useSubchatLinks(listedThreads);
+  const subchatParentByKey = subchatParents(listedThreads, useSubchatLinks(listedThreads));
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1565,7 +1570,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeRowThreadKey,
     departingThreadKey,
     statusView,
-    subchatLinks,
+    subchatParentByKey,
     folderGroups:
       boringSidebarEnabled && !statusView
         ? scopedProjectGroups.length === 0
@@ -1604,7 +1609,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledThreads,
     loadedThreads: threads,
   });
-  const tree = useSubchatTree(groupOutlines, routeRowThreadKey, subchatLinks);
+  const tree = useSubchatTree(groupOutlines, routeRowThreadKey, subchatParentByKey);
   const visibleKeys = new Set(flatKeys);
   const treeKeys = tree.rows.size
     ? tree.visibleKeys(

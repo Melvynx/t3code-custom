@@ -16,9 +16,8 @@ import {
   sidebarStatusRoot,
   type SidebarStatusSection,
 } from "./sidebarStatusSections";
-import type { Relations } from "./subchatTree";
 import { useAskingThreads } from "./useAskingThreads";
-import { subchatParents } from "./useSubchatTree";
+import { parentsAmong } from "./useSubchatTree";
 
 const CollapsedSections = Schema.Array(Schema.Literals(SIDEBAR_STATUS_SECTIONS));
 const NONE_COLLAPSED: typeof CollapsedSections.Type = [];
@@ -40,9 +39,9 @@ export function useSidebarStatusSections(input: {
   readonly enabled: boolean;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly routeThreadKey: string | null;
-  readonly subchatLinks: Relations | null;
+  readonly subchatParents: ReadonlyMap<string, string>;
 }) {
-  const { enabled, threads, routeThreadKey, subchatLinks } = input;
+  const { enabled, threads, routeThreadKey, subchatParents } = input;
   const localLastVisitedAtById = useUiStateStore((state) =>
     enabled ? state.threadLastVisitedAtById : null,
   );
@@ -62,7 +61,7 @@ export function useSidebarStatusSections(input: {
     reportDefect: false,
   });
   const asking = useAskingThreads(enabled ? threads : NO_THREADS, loadLastReply);
-  const parents = subchatParents(enabled ? threads : NO_THREADS, subchatLinks);
+  const parents = parentsAmong(enabled ? threads : NO_THREADS, subchatParents);
   const rootOf = (thread: EnvironmentThreadShell) => sidebarStatusRoot(keyOf(thread), parents);
   const sectionByKey = enabled
     ? resolveSidebarStatusSections(

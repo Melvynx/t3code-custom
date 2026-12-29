@@ -1,4 +1,8 @@
-export type Relations = { environment: string; edges: { parent: string; child: string }[] };
+/** Who created the threads of this machine. `parentEnvironment` is set for a parent on another one. */
+export type Relations = {
+  environment: string;
+  edges: { parent: string; child: string; parentEnvironment?: string | null }[];
+};
 export type Branch = { depth: number; hasChildren: boolean; parent?: string; collapsed: boolean };
 export function arrangeTree(
   keys: readonly string[],

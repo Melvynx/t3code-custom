@@ -1916,6 +1916,76 @@ describe("sidebar sub-chats", () => {
   });
 });
 
+describe("sidebar sub-chats on several machines", () => {
+  it.each([true, false])(
+    "lists a VPS sub-chat under the main chat of this machine (pinned: %s)",
+    async (pinned) => {
+      using stack = new DisposableStack();
+      const previousSettings = getClientSettings();
+      stack.defer(() => __setClientSettingsForTests(previousSettings));
+      __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+      window.localStorage.removeItem("t3.sidebar.view");
+
+      const local = project("brain");
+      const remote = { ...project("video"), environmentId: EnvironmentId.make("vps") };
+      const thread = (id: string, home: typeof local, createdBy: "user" | "agent") => {
+        const fixture = makeThreadFixture({
+          environmentId: home.environmentId,
+          id: ThreadId.make(id),
+          projectId: home.id,
+          title: id,
+          group: { id: "mixed", name: "🎛️ Mixed" },
+          ...(pinned && id === "Main" ? { pinnedAt: "2026-01-01T10:00:00.000Z" } : {}),
+        });
+        return { ...fixture, source: { ...fixture.source, createdBy } };
+      };
+      window.subchatTree = {
+        read: async () => ({
+          environment: local.environmentId,
+          edges: [{ parent: "Main", child: "Local", parentEnvironment: null }],
+        }),
+      };
+      stack.defer(() => delete window.subchatTree);
+      vi.mocked(useProjects).mockReturnValue([local, remote]);
+      vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(
+        new Set([local.environmentId, remote.environmentId]),
+      );
+      vi.mocked(useQuietThreadShells).mockReturnValue([
+        thread("Remote", remote, "agent"),
+        thread("Local", local, "agent"),
+        thread("Main", local, "user"),
+      ]);
+      vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      const rows = () => [
+        ...screen.container.querySelectorAll<HTMLElement>("[data-thread-item] [data-sidebar-row]"),
+      ];
+      const nameOf = (key: string | undefined) => key?.replace(/^.*:/, "");
+      await vi.waitFor(() =>
+        expect(
+          rows().map((row) => [
+            nameOf(row.dataset.sidebarRow),
+            row.closest<HTMLElement>("[data-thread-item]")!.style.marginInlineStart,
+          ]),
+        ).toEqual([
+          ["Main", "0px"],
+          ["Local", "18px"],
+          ["Remote", "18px"],
+        ]),
+      );
+      expect(
+        rows()
+          .slice(1)
+          .map((row) => nameOf(row.dataset.sidebarParent)),
+      ).toEqual(["Main", "Main"]);
+    },
+  );
+});
+
 describe("sidebar thread hover card", () => {
   it("lays a right-to-left machine name out right to left", async () => {
     using stack = new DisposableStack();
