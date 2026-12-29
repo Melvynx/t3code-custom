@@ -11619,6 +11619,7 @@
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
   "ffe4790c5f4692ce": "Gruppera efter status",
+  "5680da546abd0ba3": [["count", "plural", { "one": [0, " underchatt"], "other": [0, " underchattar"] }]],
   "4c0c56c3d0923f06": "Frågar dig",
   "c7d075993ef48101": "Klara",
   "66ee5f7a6b022eb5": "Att granska",

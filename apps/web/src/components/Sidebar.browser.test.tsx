@@ -1898,7 +1898,7 @@ describe("sidebar sub-chats", () => {
     const rows = () =>
       [
         ...screen.container.querySelectorAll<HTMLElement>(
-          '[data-testid="sidebar-project-folder"], [data-testid="sidebar-row-folder"]',
+          '[data-testid="sidebar-project-folder"], [data-testid="sidebar-row-folder"], [data-testid="sidebar-row-subchat"]',
         ),
       ].map((row) =>
         row.dataset.testid === "sidebar-project-folder"
@@ -1913,6 +1913,194 @@ describe("sidebar sub-chats", () => {
     expect(row("Montage").dataset.sidebarParent).toBe(row("Main").dataset.sidebarRow);
     expect(row("Montage").querySelector('[data-slot="project-monogram"]')).not.toBeNull();
     expect(row("Unrelated").querySelector('[data-slot="project-monogram"]')).toBeNull();
+  });
+});
+
+describe("showing and hiding sub-chats", () => {
+  it("counts the hidden sub-chats of every level by status, and only then", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+    const forget = () => window.localStorage.removeItem("t3.sidebar.subchatsClosed");
+    window.localStorage.removeItem("t3.sidebar.view");
+    forget();
+    stack.defer(forget);
+
+    const home = project("brain");
+    const thread = (id: string, state?: "working" | "unread") => {
+      const at = "2026-01-01T10:00:00.000Z";
+      const fixture = makeThreadFixture({
+        environmentId: home.environmentId,
+        id: ThreadId.make(id),
+        projectId: home.id,
+        title: id,
+        group: { id: "levels", name: "🎛️ Levels" },
+      });
+      if (state === undefined) return fixture;
+      const status = state === "working" ? ("running" as const) : ("completed" as const);
+      return {
+        ...fixture,
+        runtime:
+          state === "working"
+            ? { ...fixture.runtime!, status: "running" as const, activeRunId: RunId.make(id) }
+            : null,
+        latestRun: {
+          ...fixture.latestRun!,
+          runId: RunId.make(id),
+          status,
+          requestedAt: at,
+          startedAt: at,
+          completedAt: state === "working" ? null : at,
+        },
+        lastVisitedAt: "2026-01-01T09:00:00.000Z",
+      };
+    };
+    window.subchatTree = {
+      read: async () => ({
+        environment: home.environmentId,
+        edges: [
+          { parent: "Main", child: "Research" },
+          { parent: "Research", child: "Source" },
+          { parent: "Main", child: "Montage" },
+        ],
+      }),
+    };
+    stack.defer(() => delete window.subchatTree);
+    vi.mocked(useProjects).mockReturnValue([home]);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([home.environmentId]));
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      thread("Main"),
+      thread("Research"),
+      thread("Source", "working"),
+      thread("Montage", "unread"),
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    const sidebar = (
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>
+    );
+    const listed = (container: HTMLElement) =>
+      [...container.querySelectorAll<HTMLElement>("[data-thread-item] [data-sidebar-row]")]
+        .map((row) => row.dataset.sidebarRow!.replace(/^.*:/, ""))
+        .sort();
+    const all = ["Main", "Montage", "Research", "Source"];
+    const summaries = (container: HTMLElement) =>
+      [...container.querySelectorAll<HTMLElement>('[data-testid="sidebar-subchat-summary"]')].map(
+        (row) => row.getAttribute("aria-label"),
+      );
+    {
+      await using screen = await render(sidebar);
+      const arrow = screen.getByRole("button", { name: "3 sub-chats", exact: true });
+      await expect.element(arrow).toHaveAttribute("aria-expanded", "true");
+      expect(listed(screen.container)).toEqual(all);
+      expect(summaries(screen.container)).toEqual([]);
+
+      // A branch folds on its own.
+      // Its own click(): the list drops pointer presses for a moment after a tree forms.
+      (
+        screen.getByRole("button", { name: "1 sub-chat", exact: true }).element() as HTMLElement
+      ).click();
+      await vi.waitFor(() =>
+        expect(listed(screen.container)).toEqual(["Main", "Montage", "Research"]),
+      );
+      expect(summaries(screen.container)).toEqual(["1 sub-chat, Working: 1"]);
+
+      // The arrow keys fold a chat the way they fold a folder.
+      const main = screen.container.querySelector<HTMLElement>('[data-sidebar-row$=":Main"]')!;
+      main.focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect.element(arrow).toHaveAttribute("aria-expanded", "false");
+      expect(document.activeElement).toBe(main);
+      expect(listed(screen.container)).toEqual(["Main"]);
+      expect(summaries(screen.container)).toEqual(["3 sub-chats, Working: 1, Done: 1"]);
+      await userEvent.keyboard("{ArrowRight}");
+      await expect.element(arrow).toHaveAttribute("aria-expanded", "true");
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect.element(arrow).toHaveAttribute("aria-expanded", "false");
+    }
+    // Hidden sub-chats stay hidden after a reload; their summary shows them.
+    await using screen = await render(sidebar);
+    await expect
+      .element(screen.getByRole("button", { name: "3 sub-chats", exact: true }))
+      .toHaveAttribute("aria-expanded", "false");
+    expect(listed(screen.container)).toEqual(["Main"]);
+    screen.getByRole("button", { name: "3 sub-chats, Working: 1, Done: 1" }).element().focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(listed(screen.container)).toEqual(["Main", "Montage", "Research"]),
+    );
+    expect(summaries(screen.container)).toEqual(["1 sub-chat, Working: 1"]);
+  });
+});
+
+describe("pinned groups", () => {
+  it("lists one line per chat, and no heading above a lone sub-chat group", async () => {
+    using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+    window.localStorage.removeItem("t3.sidebar.view");
+
+    const home = project("brain");
+    const thread = (id: string, group?: { id: string; name: string }) =>
+      makeThreadFixture({
+        environmentId: home.environmentId,
+        id: ThreadId.make(id),
+        projectId: home.id,
+        title: id,
+        ...(group ? { group } : {}),
+        pinnedAt: "2026-01-01T10:00:00.000Z",
+      });
+    const plain = { id: "plain", name: "🚀 Launch" };
+    vi.mocked(useProjects).mockReturnValue([home]);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([home.environmentId]));
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      thread("Manager", { id: "lone", name: "🎛️ Insta" }),
+      thread("Emails", plain),
+      thread("Ads", plain),
+      thread("Alone"),
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const rows = () =>
+      Object.fromEntries(
+        [
+          ...screen.container.querySelectorAll<HTMLElement>(
+            "[data-thread-item] [data-sidebar-row]",
+          ),
+        ].map((row) => [row.dataset.sidebarRow!.replace(/^.*:/, ""), row.dataset.testid]),
+      );
+    await vi.waitFor(() =>
+      expect(rows()).toEqual({
+        Manager: "sidebar-row-folder",
+        Emails: "sidebar-row-subchat",
+        Ads: "sidebar-row-subchat",
+        Alone: "sidebar-row-folder",
+      }),
+    );
+    // The emoji that starts a group's name takes the place of its icon.
+    await expect.element(screen.getByText("Launch", { exact: true })).toBeVisible();
+    expect(
+      screen.container.querySelectorAll("button[aria-expanded][data-sidebar-row]").length,
+    ).toBe(1);
+    expect(screen.container.textContent).not.toContain("Insta");
+    const left = (text: string) => {
+      const range = document.createRange();
+      range.selectNodeContents(screen.getByText(text, { exact: true }).element());
+      return range.getBoundingClientRect().left;
+    };
+    expect(left("Launch")).toBeCloseTo(left("Manager"), 0);
+    expect(left("Alone")).toBeCloseTo(left("Manager"), 0);
   });
 });
 
@@ -1966,15 +2154,10 @@ describe("sidebar sub-chats on several machines", () => {
       ];
       const nameOf = (key: string | undefined) => key?.replace(/^.*:/, "");
       await vi.waitFor(() =>
-        expect(
-          rows().map((row) => [
-            nameOf(row.dataset.sidebarRow),
-            row.closest<HTMLElement>("[data-thread-item]")!.style.marginInlineStart,
-          ]),
-        ).toEqual([
-          ["Main", "0px"],
-          ["Local", "18px"],
-          ["Remote", "18px"],
+        expect(rows().map((row) => [nameOf(row.dataset.sidebarRow), row.dataset.testid])).toEqual([
+          ["Main", "sidebar-row-folder"],
+          ["Local", "sidebar-row-subchat"],
+          ["Remote", "sidebar-row-subchat"],
         ]),
       );
       expect(

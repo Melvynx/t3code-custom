@@ -11938,6 +11938,7 @@
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
   "ffe4790c5f4692ce": "Grouper par statut",
+  "5680da546abd0ba3": [["count", "plural", { "one": [0, " sous-chat"], "other": [0, " sous-chats"] }]],
   "4c0c56c3d0923f06": "En attente de toi",
   "c7d075993ef48101": "Terminés",
   "66ee5f7a6b022eb5": "À revoir",

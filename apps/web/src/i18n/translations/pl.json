@@ -12569,6 +12569,7 @@
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
   "3cef7762c22f5fb1": "Ukryj do zmiany stanu dostawcy",
   "ffe4790c5f4692ce": "Grupuj według statusu",
+  "5680da546abd0ba3": [["count", "plural", { "few": [0, " podczaty"], "many": [0, " podczatów"], "one": [0, " podczat"], "other": [0, " podczatu"] }]],
   "4c0c56c3d0923f06": "Czeka na odpowiedź",
   "c7d075993ef48101": "Gotowe",
   "66ee5f7a6b022eb5": "Do przejrzenia",

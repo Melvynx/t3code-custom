@@ -6,6 +6,10 @@ import {
   useSubchatLinks,
   useSubchatTree,
 } from "./sidebar/useSubchatTree";
+import { useSubchatCreators } from "./sidebar/useSubchatCreators";
+import { SidebarSubchatSummary } from "./sidebar/SidebarSubchats";
+import { orchestrationEnvironment } from "../state/orchestration";
+import { useAtomCommand } from "../state/use-atom-command";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -78,6 +82,7 @@ import {
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import {
+  resolveThreadProviderStack,
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
@@ -686,10 +691,9 @@ function useSidebarThreads(input: {
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
           );
-          const showAll =
-            !collapsed &&
-            (showAllFolderKeys.has(folder.group.projectKey) ||
-              folder.threads.some((t) => t.group?.name.startsWith("🎛")));
+          // A preview could cut a sub-chat tree in two, so a folder with one lists everything.
+          const hasTree = folder.threads.some((t) => t.group?.name.startsWith("🎛"));
+          const showAll = !collapsed && (showAllFolderKeys.has(folder.group.projectKey) || hasTree);
           // A closed folder previews nothing; either way the open thread stays listed.
           const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
           const tail = folder.threads.slice(previewCount);
@@ -705,7 +709,7 @@ function useSidebarThreads(input: {
                   ...routeThreadOnly(tail, routeRowThreadKey),
                 ],
             hiddenThreads: listsAll ? EMPTY_THREADS : hidden,
-            canShowLess: showAll && hidden.length > 0,
+            canShowLess: showAll && !hasTree && hidden.length > 0,
           };
         });
   const { statusSections, toggleStatusSection, toggleDoneShowAll } = useSidebarStatusSections({
@@ -1149,6 +1153,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [sidebarView, setSidebarView] = useSidebarView();
   const statusView = boringSidebarEnabled && sidebarView === "status";
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
+  // Pinned chats and groups take one line too, like the rows of the folders below them.
+  const oneLineRows = boringSidebarEnabled && !folderRowsMultiline;
   const groupTintEnabled = useClientSettings((settings) => settings.sidebarThreadGroupTint);
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
   const newThreadContext = useHandleNewThread();
@@ -1293,7 +1299,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
-  const subchatParentByKey = subchatParents(listedThreads, useSubchatLinks(listedThreads));
+  const subchatLinks = useSubchatLinks(listedThreads);
+  const loadThreadCreator = useAtomCommand(orchestrationEnvironment.threadCreator, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const subchatParentByKey = subchatParents(
+    listedThreads,
+    subchatLinks,
+    useSubchatCreators(listedThreads, subchatLinks?.environment ?? null, loadThreadCreator),
+  );
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1610,6 +1625,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     loadedThreads: threads,
   });
   const tree = useSubchatTree(groupOutlines, routeRowThreadKey, subchatParentByKey);
+  const projectGroupKeys = new Map(
+    projectGroups.flatMap((group) =>
+      group.memberProjectRefs.map((ref) => [
+        `${ref.environmentId}:${ref.projectId}`,
+        group.projectKey,
+      ]),
+    ),
+  );
+  const projectGroupKeyOf = (thread: EnvironmentThreadShell) =>
+    projectGroupKeys.get(`${thread.environmentId}:${thread.projectId}`);
+  // Instance ids can differ from one machine to the next for the same provider.
+  const providerKindOf = (thread: EnvironmentThreadShell) =>
+    providerEntriesByEnvironment
+      .get(thread.environmentId)
+      ?.get(resolveThreadProviderStack(thread).at(-1)!)?.driverKind;
   const visibleKeys = new Set(flatKeys);
   const treeKeys = tree.rows.size
     ? tree.visibleKeys(
@@ -2723,6 +2753,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           `${list.section}:${list.canShowLess}:${list.threads.map(threadShellKey).join(",")}`,
       )
       .join("\n") ?? "",
+    // Showing or hiding sub-chats moves the rows below them.
+    [...tree.rows.keys()].join("\n"),
     draftIds.join("\n"),
   ].join("\0");
   const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
@@ -4189,13 +4221,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       dragState === null || isContextDrag
                         ? undefined
                         : groupOutlines.get(dragState.activeKey);
-                    const renderThreadRow = (
+                    const items: ReactNode[] = [
+                      <SidebarDraftBlock
+                        key="draft-sessions"
+                        draftIds={draftIds}
+                        routeDraftComposer={routeDraftComposer}
+                        terminalLabels={draftTerminalLabels}
+                        jumpLabelByDraftId={draftJumpLabelById}
+                        projectByKey={projectByKey}
+                        projectIconFallbacksByKey={projectIconFallbacksByKey}
+                        projectDisplayNameByKey={projectDisplayNameByKey}
+                        routeDraftId={routeDraftIdForRows}
+                        layout={rowLayout}
+                        onNavigateToDraft={navigateToDraft}
+                        onDraftContextMenu={handleDraftContextMenu}
+                        onFileDropDraft={handleFileDrop}
+                      />,
+                    ];
+                    const pushThreadRow = (
                       thread: EnvironmentThreadShell,
                       section: SidebarSection,
                       // The tree row of the project folder this row sits in.
                       folderRow?: string,
-                      // Listed under its parent, away from its own project's folder.
-                      awayFromProject?: boolean,
                     ) => {
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
@@ -4203,24 +4250,43 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
                       const outline = outlines.get(threadKey);
-                      const rowVariant =
-                        outline && !folderRow
-                          ? "outline"
+                      const branch = tree.rows.get(threadKey);
+                      const parent =
+                        branch?.parent === undefined ? undefined : threadByKey.get(branch.parent);
+                      const rowVariant = branch?.parent
+                        ? "subchat"
+                        : outline && !folderRow
+                          ? branch
+                            ? "status"
+                            : oneLineRows
+                              ? "subchat"
+                              : "outline"
                           : folderRow && statusSections !== null
                             ? "status"
                             : folderRow
                               ? folderRowsMultiline
                                 ? "folder-multiline"
                                 : "folder"
-                              : isCard
-                                ? "card"
-                                : "slim";
-                      return (
+                              : section === "pinned" && oneLineRows
+                                ? "status"
+                                : isCard
+                                  ? "card"
+                                  : "slim";
+                      items.push(
                         <MemoSortableThreadRow
                           key={threadKey}
-                          branch={tree.rows.get(threadKey)}
-                          toggleBranch={tree.toggle}
-                          awayFromProject={awayFromProject}
+                          rails={
+                            branch ? branch.rails : outline?.members.at(-1) === thread ? "0" : "1"
+                          }
+                          // Under a group's heading no chat above shows these, so each row does.
+                          ownProject={
+                            !parent || projectGroupKeyOf(parent) !== projectGroupKeyOf(thread)
+                          }
+                          ownMachine={!parent || parent.environmentId !== thread.environmentId}
+                          ownProvider={!parent || providerKindOf(parent) !== providerKindOf(thread)}
+                          subchatCount={branch?.descendants.length}
+                          subchatsOpen={branch && !branch.collapsed}
+                          onToggleSubchats={tree.toggle}
                           sortableId={threadKey}
                           contextDrag={isContextDrag}
                           sortableDisabled={
@@ -4247,16 +4313,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           layout={rowLayout}
                           section={section}
                           navigationParent={
-                            tree.rows.get(threadKey)?.parent ??
-                            (tree.rows.has(threadKey)
-                              ? undefined
+                            branch
+                              ? branch.parent
                               : (outline?.id ??
                                 folderRow ??
                                 (section === "working" ||
                                 section === "snoozed" ||
                                 section === "settled"
                                   ? `shelf:${section}`
-                                  : undefined)))
+                                  : undefined))
                           }
                           variantAction={
                             section === "snoozed"
@@ -4328,28 +4393,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onUnpin={attemptUnpin}
                           onAcknowledgeWoke={acknowledgeWoke}
                           onFileDropThreads={handleFileDrop}
-                        />
+                        />,
+                      );
+                      if (!branch?.collapsed || branch.descendants.length === 0) return;
+                      items.push(
+                        <SidebarSubchatSummary
+                          key={`${threadKey}:subchats`}
+                          threadKey={threadKey}
+                          rails={branch.rails}
+                          subchats={branch.descendants.flatMap((key) => threadByKey.get(key) ?? [])}
+                          onToggle={tree.toggle}
+                        />,
                       );
                     };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
-                    const items: ReactNode[] = [
-                      <SidebarDraftBlock
-                        key="draft-sessions"
-                        draftIds={draftIds}
-                        routeDraftComposer={routeDraftComposer}
-                        terminalLabels={draftTerminalLabels}
-                        jumpLabelByDraftId={draftJumpLabelById}
-                        projectByKey={projectByKey}
-                        projectIconFallbacksByKey={projectIconFallbacksByKey}
-                        projectDisplayNameByKey={projectDisplayNameByKey}
-                        routeDraftId={routeDraftIdForRows}
-                        layout={rowLayout}
-                        onNavigateToDraft={navigateToDraft}
-                        onDraftContextMenu={handleDraftContextMenu}
-                        onFileDropDraft={handleFileDrop}
-                      />,
-                    ];
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         // Folders and status sections draw a group's threads themselves, so its heading
@@ -4441,8 +4499,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
                         if (activeFolds !== null && item.section === "active") continue;
-                        if (!item.hidden)
-                          items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
+                        if (!item.hidden) pushThreadRow(threadByKey.get(item.key)!, item.section);
                         continue;
                       }
                       if (statusSections !== null && item.marker === "active-placeholder") {
@@ -4458,9 +4515,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           for (const key of statusSectionKeys(list.threads)) {
-                            items.push(
-                              renderThreadRow(threadByKey.get(key)!, "active", sectionRow),
-                            );
+                            pushThreadRow(threadByKey.get(key)!, "active", sectionRow);
                           }
                           if (!list.collapsed && (list.hiddenCount > 0 || list.canShowLess)) {
                             items.push(
@@ -4497,19 +4552,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           const localKeys = new Set(folder.threads.map(threadShellKey));
                           for (const key of tree.visibleKeys([...localKeys])) {
                             if (!localKeys.has(key)) continue;
-                            const thread = threadByKey.get(key)!;
-                            items.push(
-                              renderThreadRow(
-                                thread,
-                                "active",
-                                folderRow,
-                                !folder.group.memberProjectRefs.some(
-                                  (ref) =>
-                                    ref.environmentId === thread.environmentId &&
-                                    ref.projectId === thread.projectId,
-                                ),
-                              ),
-                            );
+                            pushThreadRow(threadByKey.get(key)!, "active", folderRow);
                           }
                           if (showMore || folder.canShowLess) {
                             items.push(

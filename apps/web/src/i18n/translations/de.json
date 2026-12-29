@@ -12129,6 +12129,7 @@
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
   "3cef7762c22f5fb1": "Ausblenden, bis sich der Anbieterstatus ändert",
   "ffe4790c5f4692ce": "Nach Status gruppieren",
+  "5680da546abd0ba3": [["count", "plural", { "one": [0, " Unterchat"], "other": [0, " Unterchats"] }]],
   "4c0c56c3d0923f06": "Fragt dich",
   "c7d075993ef48101": "Fertig",
   "66ee5f7a6b022eb5": "Zu prüfen",

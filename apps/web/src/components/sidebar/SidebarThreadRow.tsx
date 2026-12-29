@@ -47,7 +47,6 @@ import {
   BotIcon,
   CheckIcon,
   CircleAlertIcon,
-  ChevronRightIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   CircleDotDashedIcon,
@@ -127,6 +126,9 @@ import {
   useSidebarRowSubscriptionLease,
   setFileDragActive,
 } from "../Sidebar.logic";
+import { SubchatRails, SubchatStem } from "./SubchatRails";
+import { SubchatToggle } from "./SubchatToggle";
+import { subchatIndent } from "./subchatTree";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
 import {
   ThreadLinkedIssueBadgeControl,
@@ -858,16 +860,22 @@ export function ThreadTopStatusLabel(props: {
 
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
-  // "folder" is a one-line row inside a boring sidebar project folder;
-  // "folder-multiline" adds the card's top and bottom line items under it.
-  // "status" is a one-line row under a status section, led by its project's icon;
-  // "outline" is a row under a thread group.
-  variant: "card" | "slim" | "folder" | "folder-multiline" | "status" | "outline";
+  // "folder": one line in a project folder; "folder-multiline" adds the card's other lines under it.
+  // "status": one line led by its project's icon, under a status or in the pinned list.
+  // "outline": a row under a thread group; "subchat": one compact line under the chat that
+  // created it, or under its group.
+  variant: "card" | "slim" | "folder" | "folder-multiline" | "status" | "outline" | "subchat";
+  /** Sub-chat rows: the lines left of the row, as `Branch.rails` describes them. */
+  rails?: string | undefined;
+  /** Sub-chat rows: what differs from the parent, whose row already shows the rest. */
+  ownProject?: boolean | undefined;
+  ownMachine?: boolean | undefined;
+  ownProvider?: boolean | undefined;
+  /** How many sub-chats hang below, at any depth, for the arrow that shows or hides them. */
+  subchatCount?: number | undefined;
+  subchatsOpen?: boolean | undefined;
+  onToggleSubchats?: ((threadKey: string) => void) | undefined;
   /** Outline rows: the last row ends the group's connector line. */
-  branch?: import("./subchatTree").Branch | undefined;
-  toggleBranch?: (key: string) => void;
-  /** A sub-chat listed under its parent in another project's folder: its own project's icon shows. */
-  awayFromProject?: boolean | undefined;
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
   followsGroupDrag?: boolean | undefined;
@@ -1330,7 +1338,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   // A thread dragged on its own can land in another group, so it drops its tint.
   const groupTint =
-    variant === "outline" && props.dragInGroup == null ? props.groupTint : undefined;
+    (variant === "outline" || variant === "subchat") && props.dragInGroup == null
+      ? props.groupTint
+      : undefined;
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -1398,13 +1408,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   });
 
   // A spacer on the title's line takes the free space, so the title keeps its natural width.
+  // The arrow of a chat with sub-chats follows its title, which keeps its natural width too.
+  const subchatCount = props.subchatCount ?? 0;
   const titleStretches =
-    variant !== "card" ||
-    !(["top", "middle", "bottom"] as const).some(
-      (line) =>
-        props.layout[line].some((token) => token.id === "title") &&
-        props.layout[line].some((token) => token.id === "spacer"),
-    );
+    subchatCount === 0 &&
+    (variant !== "card" ||
+      !(["top", "middle", "bottom"] as const).some(
+        (line) =>
+          props.layout[line].some((token) => token.id === "title") &&
+          props.layout[line].some((token) => token.id === "spacer"),
+      ));
   // Cards can let a long title wrap onto a second line; slim and folder rows stay one line.
   const titleWraps =
     variant === "card" &&
@@ -1430,6 +1443,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
+        // Each level is narrower than the one above, so a deep title gives up its reserved room.
+        variant === "subchat" && "min-w-0",
         shouldRecede ? "font-normal" : "font-medium",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
@@ -1927,14 +1942,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
     const inStatus = variant === "status";
-    const inFolder = variant === "folder" || inStatus || multiline;
-    // A sub-chat hangs from its parent's row, which already shows the project. In a folder, only a
-    // sub-chat of another project shows one, in the room left of its title.
-    const leadsWithProject = inStatus
-      ? !props.branch?.depth
-      : variant === "folder" && props.awayFromProject === true;
-    // content-visibility clips a box's contents to that box, and an outline row's connector crosses
-    // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
+    const subchat = variant === "subchat";
+    const rails = props.rails ?? "";
+    // Dragged out of its group, a row leaves the line it hung from.
+    const hangs = subchat && props.dragInGroup !== false;
+    const inFolder = variant === "folder" || inStatus || subchat || multiline;
+    // content-visibility clips a box's contents to that box, and the lines of outline and sub-chat
+    // rows cross the 1px gap above the row. So these skip their surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
     const skipOffscreenClassName = cn(
       "[content-visibility:auto]",
@@ -1944,8 +1958,28 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : "[contain-intrinsic-size:auto_--spacing(13.5)]"
         : outline
           ? "[contain-intrinsic-size:auto_--spacing(6)]"
-          : "[contain-intrinsic-size:auto_--spacing(9)]",
+          : subchat
+            ? "[contain-intrinsic-size:auto_--spacing(7.5)]"
+            : "[contain-intrinsic-size:auto_--spacing(9)]",
     );
+    // The colored icon alone names the status, so the title keeps the room and the row doesn't
+    // shift as the label changes. The label stays for screen readers.
+    const statusIcon = topStatus ? (
+      <SharedTooltipTrigger
+        render={
+          <span
+            className={cn("inline-flex items-center text-xs font-medium", topStatus.className)}
+          />
+        }
+        side="top"
+        label={topStatus.label}
+      >
+        <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
+        <span role="status" className="sr-only">
+          {topStatus.label}
+        </span>
+      </SharedTooltipTrigger>
+    ) : null;
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
     const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
@@ -1962,23 +1996,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         data-thread-item={threadKey}
         data-sidebar-section={props.section}
         {...sortableRootProps}
-        {...(props.branch
+        {...(hangs
           ? {
               style: {
                 ...sortableRootProps.style,
-                marginInlineStart: Math.min(props.branch.depth * 18, 108),
+                paddingInlineStart: subchatIndent(rails),
               },
             }
           : {})}
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none",
-          !outline && !props.branch && skipOffscreenClassName,
+          !outline && !subchat && skipOffscreenClassName,
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
-          (props.dragInGroup ?? outline) && "ps-5",
-          (outline || props.branch) && "relative",
+          !subchat && (props.dragInGroup ?? outline) && "ps-5",
+          (outline || subchat || subchatCount > 0) && "relative",
           groupTint &&
             cn(
               "isolate before:absolute before:inset-x-0 before:-top-px before:bottom-0 before:-z-10",
@@ -1987,40 +2021,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ),
         )}
       >
-        {props.branch ? (
-          <>
-            {props.branch.depth > 0 && (
-              <span
-                aria-hidden
-                className="pointer-events-none absolute top-0 bottom-1/2 w-2 rounded-bl-md border-b border-l border-current opacity-25"
-                style={{ left: -10 }}
-              />
-            )}
-            {props.branch.hasChildren && (
-              <button
-                type="button"
-                aria-label={thread.title}
-                aria-expanded={!props.branch.collapsed}
-                className={cn(
-                  "absolute start-0 top-1/2 z-10 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded",
-                  // Beside the project icon, the chevron fits the row's inset and the icon toggles too.
-                  leadsWithProject ? "w-7 justify-start" : "hover:bg-sidebar-row-hover",
-                )}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  props.toggleBranch?.(threadKey);
-                }}
-              >
-                <ChevronRightIcon
-                  className={cn(
-                    leadsWithProject ? "size-2.5" : "size-3.5",
-                    !props.branch.collapsed && "rotate-90",
-                  )}
-                />
-              </button>
-            )}
-          </>
+        {subchatCount > 0 && props.subchatsOpen && (inStatus || hangs) ? (
+          <SubchatStem rails={rails} />
+        ) : null}
+        {hangs ? (
+          <SubchatRails rails={rails} own />
         ) : outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
@@ -2054,19 +2059,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-testid={
                 outline
                   ? "sidebar-row-outline"
-                  : inFolder
-                    ? "sidebar-row-folder"
-                    : "sidebar-row-slim"
+                  : subchat
+                    ? "sidebar-row-subchat"
+                    : inFolder
+                      ? "sidebar-row-folder"
+                      : "sidebar-row-slim"
               }
               aria-busy={isRegeneratingTitle || undefined}
               className={cn(
                 rowSurfaceClassName,
-                outline && skipOffscreenClassName,
+                (outline || subchat) && skipOffscreenClassName,
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
-                  : "flex h-9 items-center gap-2.5 px-2.5",
+                  : subchat
+                    ? "flex h-7.5 items-center gap-2 ps-1 pe-2.5"
+                    : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && !leadsWithProject && "ps-9",
+                outline ? "ps-3" : inFolder && !inStatus && !subchat && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2080,13 +2089,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
-            {(inFolder || !shows("projectIcon")) && !leadsWithProject ? null : (
+            {subchat ? (
+              <span className="me-0.5 flex w-4 shrink-0 items-center justify-center">
+                {statusIcon ?? (
+                  <span aria-hidden className="size-1.5 rounded-full bg-current opacity-30" />
+                )}
+              </span>
+            ) : null}
+            {(inFolder || !shows("projectIcon")) && !inStatus ? null : (
               <span
                 className={cn(
                   "flex shrink-0 items-center transition-opacity",
                   inStatus && "w-4",
                   !inStatus &&
-                    !props.awayFromProject &&
                     (!props.isActive || variantAction === "unsettle") &&
                     DIMMED_PROJECT_ICON_CLASS_NAME,
                 )}
@@ -2102,7 +2117,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {outline && shows("projectIcon") ? projectFavicon : null}
             {draftIndicator}
-            {title}
+            {subchatCount > 0 && !isRenaming ? (
+              <span className="flex min-w-0 flex-1 items-center gap-0.5">
+                {title}
+                <SubchatToggle
+                  count={subchatCount}
+                  open={props.subchatsOpen === true}
+                  onToggle={() => props.onToggleSubchats?.(threadKey)}
+                />
+              </span>
+            ) : (
+              title
+            )}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">
@@ -2115,9 +2141,28 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
-            {multiline || outline ? null : remoteIcon}
+            {subchat && props.ownProject && props.project && shows("projectIcon") ? (
+              <SharedTooltipTrigger
+                render={
+                  <span
+                    role="img"
+                    aria-label={props.projectDisplayName ?? props.project.title}
+                    className="inline-flex shrink-0 items-center"
+                  />
+                }
+                side="top"
+                label={props.projectDisplayName ?? props.project.title}
+              >
+                <ProjectFavicon
+                  project={props.project}
+                  fallbackProjects={projectIconFallbacks}
+                  className="size-3.5"
+                />
+              </SharedTooltipTrigger>
+            ) : null}
+            {multiline || outline || (subchat && !props.ownMachine) ? null : remoteIcon}
             {/* One-line rows show the provider's logo too, so the model is visible without hovering. */}
-            {multiline || outline || !shows("agents") ? null : (
+            {multiline || outline || !shows("agents") || (subchat && !props.ownProvider) ? null : (
               <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center">
                 {providerIcon}
               </span>
@@ -2133,7 +2178,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               <span
                 className={cn(
                   "relative flex h-6 shrink-0 items-center justify-end",
-                  outline ? "-ml-2.5 *:not-empty:ml-2.5" : "ml-auto min-w-8",
+                  outline
+                    ? "-ml-2.5 *:not-empty:ml-2.5"
+                    : subchat
+                      ? "ml-auto min-w-6"
+                      : "ml-auto min-w-8",
                   props.sweepAction !== null && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
@@ -2161,27 +2210,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                     </span>
-                  ) : (inFolder || isWokeStatus) && topStatus ? (
+                  ) : (inFolder || isWokeStatus) && !subchat && statusIcon ? (
                     // Folder rows have no status line, so the status takes the time slot.
-                    // The colored icon alone names the status, so the title keeps the room and
-                    // the row doesn't shift as the label changes. The label stays for screen readers.
-                    <SharedTooltipTrigger
-                      render={
-                        <span
-                          className={cn(
-                            "inline-flex items-center text-xs font-medium",
-                            topStatus.className,
-                          )}
-                        />
-                      }
-                      side="top"
-                      label={topStatus.label}
-                    >
-                      <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
-                      <span role="status" className="sr-only">
-                        {topStatus.label}
-                      </span>
-                    </SharedTooltipTrigger>
+                    statusIcon
                   ) : outline ? null : (
                     <span className="text-xs">
                       <RelativeTimeLabel

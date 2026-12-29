@@ -37,6 +37,7 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   EllipsisIcon,
+  LayersIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -267,6 +268,11 @@ export function SidebarThreadGroup(props: {
 }) {
   const gt = useGT();
   const { group, active, collapsed, members, id, section } = props.outline;
+  // An emoji that starts the name takes the icon's place, so names line up with the rows' titles.
+  const leadingEmoji =
+    /^\p{Extended_Pictographic}[\p{Emoji_Modifier}\u200d\ufe0f\p{Extended_Pictographic}]*(?=\s+\S)/u.exec(
+      group.name,
+    )?.[0];
   const settled = section === "settled";
   const snoozed = section === "snoozed";
   const m = useMessages();
@@ -392,16 +398,24 @@ export function SidebarThreadGroup(props: {
         onClick={props.onToggle}
         className={cn(
           // The count ends where the rows' status icons end. A touch screen shows the menu button beside it.
-          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md ps-2.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           active
             ? "text-sidebar-foreground"
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
         )}
       >
-        <ChevronDownIcon
-          className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
-        />
-        {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
+        {/* The icon and the name sit in the same columns as a row's, over the line below. */}
+        <span className="flex w-4 shrink-0 justify-center">
+          {group.icon ? (
+            <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" />
+          ) : leadingEmoji ? (
+            <span aria-hidden className="text-sm leading-none">
+              {leadingEmoji}
+            </span>
+          ) : (
+            <LayersIcon aria-hidden className="size-4 text-icon-muted" />
+          )}
+        </span>
         <SharedTooltipTrigger
           render={
             <span
@@ -411,7 +425,7 @@ export function SidebarThreadGroup(props: {
                   setCutOffName(name.scrollWidth > name.clientWidth ? group.name : null),
                 );
               }}
-              className="min-w-0 flex-1 truncate"
+              className="min-w-0 truncate"
               dir={textDirection(group.name)}
             />
           }
@@ -419,8 +433,16 @@ export function SidebarThreadGroup(props: {
           align="start"
           disabled={cutOffName !== group.name || isDragging || menuOpen}
         >
-          {group.name}
+          {group.icon || !leadingEmoji ? group.name : group.name.slice(leadingEmoji.length).trim()}
         </SharedTooltipTrigger>
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            "-ms-1 size-3.5 shrink-0 text-icon-muted",
+            collapsed && "-rotate-90 rtl:rotate-90",
+          )}
+        />
+        <span className="-ms-2.5 min-w-0 flex-1" />
         {sharedWake ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
             <ClockIcon className="size-3" />

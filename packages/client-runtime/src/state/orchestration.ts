@@ -37,6 +37,7 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as ManagedRelayDpopSigner from "../relay/managedRelay.ts";
+import { threadReferenceRef } from "../threadOrigin.ts";
 import { yieldToHostTimer } from "../platform/hostYield.ts";
 import {
   currentSession,
@@ -47,6 +48,7 @@ import {
 import type { RpcSession } from "../rpc/session.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import { fetchEnvironmentBoundedThreadSnapshot } from "./boundedThreadSnapshotHttp.ts";
+import { fetchThreadCreator } from "./threadCreator.ts";
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
 
 const loadThreadLinkMetadata = Effect.fn("orchestration.loadThreadLinkMetadata")(function* (
@@ -236,6 +238,32 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
             null,
           )?.text ?? null
         );
+      }),
+    }),
+    /** The thread whose agent created a thread, or null when its server does not say. */
+    threadCreator: createEnvironmentCommand(runtime, {
+      label: "environment-data:orchestration:thread-creator",
+      execute: Effect.fn("orchestration.threadCreator")(function* (input: {
+        readonly threadId: ThreadId;
+      }) {
+        const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+        const { environmentId } = supervisor.target;
+        const prepared = yield* SubscriptionRef.get(supervisor.prepared);
+        if (Option.isNone(prepared)) {
+          return yield* new EnvironmentRpcUnavailableError({
+            environmentId,
+            ...translatableMessage(msg("The source environment is not connected.")),
+          });
+        }
+        const creator = yield* fetchThreadCreator({
+          prepared: prepared.value,
+          threadId: input.threadId,
+          signer: yield* Effect.serviceOption(ManagedRelayDpopSigner.ManagedRelayDpopSigner),
+          remoteAuthorization: yield* Effect.serviceOption(
+            RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+          ),
+        });
+        return creator === null ? null : threadReferenceRef(creator, environmentId);
       }),
     }),
     v2: {
