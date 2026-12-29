@@ -6,12 +6,14 @@ The `melvyn` branch is upstream [pingdotgg/t3code](https://github.com/pingdotgg/
 
 - Composer: add, input and send on one row (76 px instead of 112), model, effort and permissions in the row under the card, permissions always visible.
 - Row under the composer: a tray tucked under the card (`.composer-context-tray` in `apps/web/src/index.css`).
-- Sidebar: one line per thread, provider logo, icon-only colored status, only Archive on hover, sub-chats as a tree of any depth under the chat that created them, across projects and machines, with an arrow that hides them and leaves a count by status (`sidebar/subchatTree.ts`), empty projects hidden by default. "Group by status" in the filter menu replaces the project folders with status sections: Asking, Review (finished, not opened yet), Done, Working (`sidebar/sidebarStatusSections.ts`).
+- Sidebar: one line per thread, one provider logo, icon-only colored status, only Archive on hover, sub-chats as a tree of any depth under the chat that created them, across projects and machines, with an arrow that hides them and leaves a count by status (`sidebar/subchatTree.ts`), empty projects hidden by default. "Group by status" in the filter menu replaces the project folders with status sections: Asking, Review (finished, not opened yet), Done, Working (`sidebar/sidebarStatusSections.ts`).
 - Asking also lists a finished chat whose last reply asks you something in plain text, in French or English (`sidebar/replyAsksUser.ts`). It matches words, without any AI call, so it can miss a request or show one too many.
 - Icons: Phosphor in place of Lucide through the `t3-interface-icons` Vite alias (`src/lib/interfaceIcons.ts`).
 - Timeline: image reads rendered inline and clickable.
 
 ![The sidebar grouped by status, and the option in the filter menu](images/group-by-status.png)
+
+![Sub-chats under the chat that created them, on two levels, one tree hidden behind its count](images/sub-chats.png)
 
 ## Install
 
