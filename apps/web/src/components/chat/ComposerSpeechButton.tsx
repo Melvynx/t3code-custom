@@ -62,7 +62,7 @@ export function resolveSpeechPresentation(
 }
 
 /** The recording-stop square, the same shape as the composer's Interrupt glyph. */
-export function StopGlyph() {
+export function StopGlyph({ className }: { className?: string | undefined }) {
   return (
     <svg
       width="12"
@@ -70,7 +70,7 @@ export function StopGlyph() {
       viewBox="0 0 12 12"
       fill="currentColor"
       aria-hidden="true"
-      className="size-3 text-destructive"
+      className={cn("size-3 text-destructive", className)}
     >
       <rect x="2" y="2" width="8" height="8" rx="1.5" />
     </svg>
@@ -134,13 +134,16 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
     else if (idle && !props.disabled) props.onStart();
   };
 
+  // In the message composer Stop is a key as large as Send, beside the voice it ends.
+  const prominent = props.floatingStatus === true && !idle && download === null;
+
   return (
     <SharedTooltipTrigger
       render={
         <Button
           type="button"
-          size={props.size === "compact" ? "icon-xs" : "icon-sm"}
-          variant="ghost"
+          size={props.size === "compact" ? "icon-xs" : prominent ? "icon" : "icon-sm"}
+          variant={prominent ? "tinted" : "ghost"}
           aria-label={label}
           aria-busy={!idle && !recording ? true : undefined}
           aria-disabled={!idle && !recording ? true : undefined}
@@ -165,7 +168,7 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
       {idle ? (
         <MicIcon className="size-[18px]" />
       ) : recording ? (
-        <StopGlyph />
+        <StopGlyph className={prominent ? "size-4.5 text-foreground" : undefined} />
       ) : (
         <Spinner aria-hidden size="sm" />
       )}
@@ -270,9 +273,9 @@ export function ComposerDictationLevel(props: {
   live: boolean;
   /**
    * `row` fills an empty draft; `pill` is the capsule's meter that floats above the editor.
-   * `compact` shares the controls row.
+   * `compact` shares the controls row, as does `trail`, the message composer's.
    */
-  size?: "row" | "pill" | "compact";
+  size?: "row" | "pill" | "compact" | "trail";
 }) {
   const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
   const { target } = useVoiceInputSessionSnapshot(session);
@@ -282,14 +285,16 @@ export function ComposerDictationLevel(props: {
     <VoiceLevelLine
       subscribe={owns ? session.subscribeLevel : undefined}
       history={session?.getLevelHistory() ?? SILENT_LEVEL_HISTORY}
-      fadeEdges={props.size === "pill" ? "symmetric" : true}
+      fadeEdges={props.size === "pill" ? "symmetric" : props.size === "trail" ? "trail" : true}
       className={cn(
         "text-foreground",
         props.size === "pill"
           ? cn(VOICE_LEVEL_PILL_METER, "mx-0.5 w-48")
           : props.size === "compact"
             ? "h-5 min-w-6 flex-1"
-            : "h-8 w-full",
+            : props.size === "trail"
+              ? "h-5 min-w-6 flex-1 text-muted-foreground"
+              : "h-8 w-full",
         !props.live && "opacity-50",
       )}
     />

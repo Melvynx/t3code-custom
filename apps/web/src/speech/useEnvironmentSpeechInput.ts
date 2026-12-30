@@ -50,6 +50,7 @@ import { usePrimaryEnvironmentId } from "../state/environments";
 import { environmentPresentations } from "../state/presentation";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
 import { useAppleSpeechLocales } from "./appleSpeech";
+import type { LiveDraft } from "./liveDictation";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { TINY_ASR_LABEL } from "./tinyAsr/models";
@@ -148,6 +149,8 @@ type HookInput = {
     text: string,
     selection: { readonly start: number; readonly end: number },
   ) => void;
+  /** Lets an engine that recognizes in this app write into the editor while the person speaks. */
+  readonly liveDraft?: Pick<LiveDraft, "edit" | "show"> | undefined;
   /** Names the draft in the indicator shown while a recording's editor is off screen. */
   readonly label?: string | null | undefined;
   /** False while the editor stays mounted out of sight, so the indicator still shows. */
@@ -481,6 +484,25 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         if (latestRef.current.input.disabled) return;
         latestRef.current.input.commitDraft(text, selection);
       },
+      liveDraft: latestRef.current.input.liveDraft
+        ? {
+            edit: (edit) => {
+              if (live()) {
+                const current = latestRef.current.input;
+                return !current.disabled && current.liveDraft?.edit(edit) === true;
+              }
+              const text = persistent?.readStoredText();
+              if (persistent == null || text == null) return false;
+              persistent.commitStoredText(
+                text.slice(0, edit.start) + edit.text + text.slice(edit.end),
+              );
+              return true;
+            },
+            show: (words) => {
+              if (live()) latestRef.current.input.liveDraft?.show(words);
+            },
+          }
+        : null,
       readContext: () => (live() ? readContext() : startContext),
     };
   });

@@ -442,6 +442,22 @@ describe("VoiceInputController", () => {
     expect(harness.deleted).toEqual(["file:///voice.m4a"]);
   });
 
+  it.each([
+    [true, []],
+    [false, [{ text: "hello new text", selection: { start: 14, end: 14 } }]],
+  ])("adds nothing to a draft written while speaking (%s)", async (written, commits) => {
+    const finishLiveTranscript = vi.fn(() => written);
+    const onDraftCommitted = vi.fn();
+    const harness = createHarness({ finishLiveTranscript, onDraftCommitted });
+    await harness.controller.start();
+    await harness.controller.stop();
+
+    expect(finishLiveTranscript).toHaveBeenCalledExactlyOnceWith("new text");
+    expect(harness.commits).toEqual(commits);
+    expect(onDraftCommitted).toHaveBeenCalledOnce();
+    expect(harness.controller.currentState.phase).toBe("idle");
+  });
+
   it.each(["cancel", "dispose", "ownerChanged"] as const)(
     "queues the next recording after %s until transcription and audio cleanup settle",
     async (action) => {

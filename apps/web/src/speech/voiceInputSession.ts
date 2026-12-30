@@ -32,6 +32,7 @@ import {
   createAppleSpeechVoiceInputPlatform,
   createBrowserVoiceInputPlatform,
 } from "./browserVoiceInput";
+import { LiveDictation, type LiveDraft } from "./liveDictation";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { createTinyAsrVoiceInputPlatform } from "./tinyAsr/voiceInput";
 import {
@@ -76,6 +77,8 @@ export type VoiceInputTarget = {
   readonly waitForSubmission?: VoiceInputControllerDependencies["waitForDraft"];
   readonly readDraft: () => DraftInput | null;
   readonly commitDraft: (text: string, selection: DraftInput["selection"]) => void;
+  /** Lets TinyASR write into the draft while the person speaks, instead of once at the end. */
+  readonly liveDraft?: Pick<LiveDraft, "edit" | "show"> | null;
   readonly readContext: () => VoiceRecordingContext;
 };
 
@@ -109,6 +112,8 @@ const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, levels: 0, previe
 /** More levels than any meter draws at once, newest last. */
 const VOICE_LEVEL_HISTORY = 512;
 export const SILENT_LEVEL_HISTORY: Float32Array = new Float32Array(VOICE_LEVEL_HISTORY);
+/** Fills the history before the recording began, which meters draw as silence or leave out. */
+const UNHEARD_LEVEL = -1;
 
 function cleanupContext({ text, selection }: DraftInput): DraftInput {
   const limit = 1_024;
@@ -130,6 +135,9 @@ export class VoiceInputSession {
   readonly key: SessionKey;
   private readonly controller: VoiceInputController;
   private target: VoiceInputTarget | null = null;
+  private live: LiveDictation | null = null;
+  /** The transcript as recognized, before cleanup rewords it. */
+  private rawTranscript = "";
   private pendingSubmission: {
     readonly ownerKey: string;
     readonly submit: (text: string) => void;
@@ -144,7 +152,7 @@ export class VoiceInputSession {
   };
   private activity = SILENT_ACTIVITY;
   // Kept here, not in a meter, so a meter that remounts (a thread switch) draws the same recording.
-  private readonly levelHistory = new Float32Array(VOICE_LEVEL_HISTORY);
+  private readonly levelHistory = new Float32Array(VOICE_LEVEL_HISTORY).fill(UNHEARD_LEVEL);
   private readonly listeners = new Set<() => void>();
   private readonly activityListeners = new Set<() => void>();
   private readonly levelListeners = new Set<() => void>();
@@ -224,13 +232,21 @@ export class VoiceInputSession {
           onText,
         })
       : key.tinyAsr
-        ? createTinyAsrVoiceInputPlatform({ ...platformInput, onText })
+        ? createTinyAsrVoiceInputPlatform({
+            ...platformInput,
+            onText: (text) => {
+              if (this.disposed || this.controller.currentState.phase !== "recording") return;
+              if (this.live) this.live.update(text, text.language);
+              else onText(text);
+            },
+          })
         : createAppleSpeechVoiceInputPlatform(platformInput);
     const postProcess: NonNullable<VoiceInputControllerDependencies["postProcess"]> = (
       transcript,
       options,
     ) => {
       const preferences = recordingPreferences;
+      this.rawTranscript = transcript;
       if (
         !preferences?.cleanup ||
         !hasAudioConsent() ||
@@ -300,6 +316,12 @@ export class VoiceInputSession {
         const draft = target?.readDraft();
         return target && draft ? { ownerKey: target.ownerKey, ...draft } : null;
       },
+      finishLiveTranscript: (transcript) => {
+        const text = this.live?.finish(transcript, this.rawTranscript) ?? null;
+        if (text === null) return false;
+        if (this.pendingSubmission) this.pendingSubmission.text = text;
+        return true;
+      },
       commitDraft: (text, selection) => {
         const ownerKey = this.target?.ownerKey ?? null;
         this.target?.commitDraft(text, selection);
@@ -322,6 +344,9 @@ export class VoiceInputSession {
         }
         if (state.phase !== "recording" && state.phase !== "transcribing")
           this.publishActivity(SILENT_ACTIVITY);
+        // Finishing or discarding already dealt with the live text; this is a recording that broke off.
+        if (state.phase === "error") this.live?.keep();
+        if (state.phase === "idle" || state.phase === "error") this.live = null;
         if (state.phase === "error") {
           this.pendingSubmission = null;
           return;
@@ -379,7 +404,16 @@ export class VoiceInputSession {
     this.pendingSubmission = null;
     this.target = target;
     this.onSpeechStatus = onSpeechStatus;
-    this.levelHistory.fill(0);
+    this.rawTranscript = "";
+    this.live = target.liveDraft
+      ? new LiveDictation({
+          // Read late: an editor that mounts later takes this recording over.
+          read: () => this.target?.readDraft() ?? null,
+          edit: (edit) => this.target?.liveDraft?.edit(edit) ?? false,
+          show: (words) => this.target?.liveDraft?.show(words),
+        })
+      : null;
+    this.levelHistory.fill(UNHEARD_LEVEL);
     for (const listener of this.levelListeners) listener();
     this.publishActivity(SILENT_ACTIVITY);
     const draftHadText = (target.readDraft()?.text.trim().length ?? 0) > 0;
@@ -417,6 +451,8 @@ export class VoiceInputSession {
 
   cancel(): void {
     this.pendingSubmission = null;
+    this.live?.discard();
+    this.live = null;
     this.controller.cancel();
   }
 

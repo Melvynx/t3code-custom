@@ -83,6 +83,9 @@ export interface TinyAsrDictationOptions {
   readonly vocabulary: readonly string[];
 }
 
+/** Live text and the language it is in. Words in `committed` rarely change, but still can. */
+export type TinyAsrLiveText = SpeechStreamText & { readonly language: string };
+
 export interface TinyAsrTranscript {
   readonly text: string;
   readonly language: string;
@@ -107,10 +110,17 @@ const LANGUAGE_CHECK_STEP_SECONDS = 0.5;
  */
 const LANGUAGE_SURE = 0.5;
 
-function joinWords(words: readonly Word[]): string {
-  let text = "";
+/**
+ * TinyASR settles a whole sentence at its end. Until then a word that kept its spelling for this
+ * long, with this many words after it, changes about one time in thirty, so it counts as heard.
+ */
+const HEARD_SECONDS = 1;
+const HEARD_WORDS_BEHIND = 2;
+
+function joinWords(words: readonly Word[], before = ""): string {
+  let text = before;
   for (const word of words) text += word.join || !text ? word.text : ` ${word.text}`;
-  return text;
+  return text.slice(before.length);
 }
 
 /** TinyASR ends an unfinished sentence with dots. Someone who pressed Stop did not dictate them. */
@@ -255,7 +265,8 @@ export function createTinyAsrEngine(wasm: TinyAsrExports) {
       let language = languages[0]!;
       let session = openSession(language, vocabulary);
       let committed = "";
-      let tentative = "";
+      let open: { readonly word: Word; readonly since: number }[] = [];
+      let samples = 0;
       let unfinished = false;
       // Audio is kept only while its language can still change.
       let heard: Float32Array[] | null = languages.length > 1 ? [] : null;
@@ -265,20 +276,40 @@ export function createTinyAsrEngine(wasm: TinyAsrExports) {
 
       const apply = (events: number) => {
         for (const event of JSON.parse(readString(events)) as SessionEvent[]) {
-          if (event.type === "partial") tentative = joinWords([...event.open, ...event.tail]);
-          else if (event.type === "eou") unfinished = event.p <= 0.5;
+          if (event.type === "partial") {
+            const previous = open;
+            open = [...event.open, ...event.tail].map((word, index) => {
+              const known = previous[index];
+              return known?.word.text === word.text ? known : { word, since: samples };
+            });
+          } else if (event.type === "eou") unfinished = event.p <= 0.5;
           else {
-            const words = joinWords(event.words);
-            const glued = event.words[0]?.join === true;
             committed =
               event.type === "replace"
-                ? words
-                : committed + (committed && words && !glued ? " " : "") + words;
+                ? joinWords(event.words)
+                : committed + joinWords(event.words, committed);
+            open = open.slice(event.words.length);
           }
         }
       };
-      const push = (pcm: Float32Array) =>
+      const push = (pcm: Float32Array) => {
+        samples += pcm.length;
         apply(withPcm(pcm, (audio) => wasm.tinyasr_session_push(session, audio, pcm.length)));
+      };
+      const liveText = (): TinyAsrLiveText => {
+        const changing = open.findIndex(
+          ({ since }, index) =>
+            samples - since < HEARD_SECONDS * SAMPLE_RATE ||
+            index >= open.length - HEARD_WORDS_BEHIND,
+        );
+        const words = open.map(({ word }) => word);
+        const heard = committed + joinWords(words.slice(0, Math.max(0, changing)), committed);
+        return {
+          committed: heard,
+          tentative: withoutTrailingDots(joinWords(words.slice(Math.max(0, changing)), heard)),
+          language,
+        };
+      };
       const free = () => {
         wasm.tinyasr_session_free(session);
         session = 0;
@@ -289,7 +320,9 @@ export function createTinyAsrEngine(wasm: TinyAsrExports) {
         session = 0;
         session = openSession(next, vocabulary);
         language = next;
-        committed = tentative = "";
+        committed = "";
+        open = [];
+        samples = 0;
         unfinished = false;
         push(pcm);
       };
@@ -311,17 +344,14 @@ export function createTinyAsrEngine(wasm: TinyAsrExports) {
       };
 
       return {
-        push(pcm: Float32Array): SpeechStreamText {
+        push(pcm: Float32Array): TinyAsrLiveText {
           push(pcm);
           if (heard) {
             heard.push(pcm);
             heardSamples += pcm.length;
             checkLanguage();
           }
-          return {
-            committed,
-            tentative: `${committed && tentative ? " " : ""}${withoutTrailingDots(tentative)}`,
-          };
+          return liveText();
         },
         finish(): TinyAsrTranscript {
           try {

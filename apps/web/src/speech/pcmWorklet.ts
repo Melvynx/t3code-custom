@@ -1,4 +1,5 @@
 import { PcmResampler } from "./pcmResampler";
+import { smoothVoiceLevel, VOICE_LEVEL_FULL_SCALE, VOICE_LEVELS_PER_SECOND } from "./voiceLevel";
 
 declare const sampleRate: number;
 declare class AudioWorkletProcessor {
@@ -18,7 +19,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
   private levelEnergy = 0;
   private level = 0;
   private readonly meterOnly: boolean;
-  private readonly levelInterval = sampleRate / 20;
+  private readonly levelInterval = sampleRate / VOICE_LEVELS_PER_SECOND;
   private readonly emitChunk = (pcm: Float32Array, count: number) => {
     this.append(pcm, count);
   };
@@ -85,11 +86,10 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
       this.levelEnergy += sample * sample;
       this.levelSamples++;
       if (this.levelSamples >= this.levelInterval) {
-        const target = Math.min(1, Math.sqrt(this.levelEnergy / this.levelSamples) * 4);
+        const amplitude = Math.sqrt(this.levelEnergy / this.levelSamples);
+        const target = Math.min(1, amplitude / VOICE_LEVEL_FULL_SCALE);
         // Soften brief peaks without delaying meter updates or transcription.
-        const timeConstant = target > this.level ? 0.075 : 0.2;
-        const decay = Math.exp(-this.levelSamples / sampleRate / timeConstant);
-        this.level = target + (this.level - target) * decay;
+        this.level = smoothVoiceLevel(this.level, target, this.levelSamples / sampleRate);
         this.port.postMessage(this.level, []);
         this.levelEnergy = 0;
         this.levelSamples = 0;

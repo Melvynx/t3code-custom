@@ -1,5 +1,4 @@
-import type { SpeechStreamText } from "@t3tools/contracts/speech";
-import type { TinyAsrDictationOptions, TinyAsrTranscript } from "./engine";
+import type { TinyAsrDictationOptions, TinyAsrLiveText, TinyAsrTranscript } from "./engine";
 
 /** `id` ties an answer to its request; a live dictation keeps one id from `start` to `finish`. */
 export type TinyAsrRequest =
@@ -16,6 +15,6 @@ export type TinyAsrRequest =
 
 export type TinyAsrResponse =
   | { readonly type: "loaded"; readonly id: number }
-  | { readonly type: "text"; readonly id: number; readonly text: SpeechStreamText }
+  | { readonly type: "text"; readonly id: number; readonly text: TinyAsrLiveText }
   | { readonly type: "transcript"; readonly id: number; readonly transcript: TinyAsrTranscript }
   | { readonly type: "failed"; readonly id: number; readonly message: string };

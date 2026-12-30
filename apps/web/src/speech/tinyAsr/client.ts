@@ -1,12 +1,11 @@
-import type { SpeechStreamText } from "@t3tools/contracts/speech";
-import type { TinyAsrDictationOptions, TinyAsrTranscript } from "./engine";
+import type { TinyAsrDictationOptions, TinyAsrLiveText, TinyAsrTranscript } from "./engine";
 import type { TinyAsrRequest, TinyAsrResponse } from "./protocol";
 
 /** The models take about 150 MB of memory and load again in a moment. */
 const UNLOAD_AFTER_MS = 5 * 60_000;
 
 interface Pending {
-  readonly onText?: ((text: SpeechStreamText) => void) | undefined;
+  readonly onText?: ((text: TinyAsrLiveText) => void) | undefined;
   readonly resolve: (transcript: TinyAsrTranscript | null) => void;
   readonly reject: (error: Error) => void;
 }
@@ -92,7 +91,7 @@ export async function loadTinyAsr(languages: readonly string[]): Promise<void> {
 
 export function startTinyAsrDictation(
   options: TinyAsrDictationOptions,
-  onText: (text: SpeechStreamText) => void,
+  onText: (text: TinyAsrLiveText) => void,
 ) {
   const id = ++nextId;
   const transcript = request(id, onText);

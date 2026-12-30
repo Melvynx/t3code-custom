@@ -143,6 +143,8 @@ export type VoiceInputControllerDependencies = {
   /** An editor with uncommitted input can defer the final draft read until that input settles. */
   readonly waitForDraft?: (signal: AbortSignal) => Promise<void> | undefined;
   readonly readDraft: () => VoiceDraftSnapshot | null;
+  /** True when this editor wrote the transcript into its draft while it was spoken. */
+  readonly finishLiveTranscript?: (transcript: string) => boolean;
   readonly commitDraft: (
     text: string,
     selection: VoiceDraftSnapshot["selection"],
@@ -168,7 +170,12 @@ const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
 const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
 
 // Where `position` in `before` lands in `text`, placed after anything inserted at it.
-function mapPosition(before: string, text: string, position: number, suffixFirst: boolean) {
+export function mapPosition(
+  before: string,
+  text: string,
+  position: number,
+  suffixFirst: boolean,
+): number {
   const shared = Math.min(before.length, text.length);
   const matchesFromEnd = (offset: number) =>
     before[before.length - 1 - offset] === text[text.length - 1 - offset];
@@ -772,6 +779,11 @@ export class VoiceInputController {
       if (pendingInput) {
         await pendingInput;
         if (!this.isCurrent(operationToken)) return;
+      }
+      if (this.dependencies.finishLiveTranscript?.(transcript)) {
+        this.dependencies.onDraftCommitted?.();
+        this.setState(IDLE_STATE);
+        return;
       }
       const result = resolveTranscriptCommit(
         capturedDraft,

@@ -93,8 +93,16 @@ describe("live dictation", () => {
       language: "fr",
       probability: samples >= 32_000 ? 0.9 : 0.3,
     })).startDictation({ languages: ["en", "fr"], vocabulary: [] });
-    expect(dictation.push(seconds(1))).toEqual({ committed: "", tentative: "en:1" });
-    expect(dictation.push(seconds(1))).toEqual({ committed: "", tentative: "fr:2" });
+    expect(dictation.push(seconds(1))).toEqual({
+      committed: "",
+      tentative: "en:1",
+      language: "en",
+    });
+    expect(dictation.push(seconds(1))).toEqual({
+      committed: "",
+      tentative: "fr:2",
+      language: "fr",
+    });
     // Stop cut the sentence short, so its dots go too.
     expect(dictation.finish()).toEqual({ text: "fr 2s", language: "fr" });
   });

@@ -195,6 +195,8 @@ import {
   type ComposerAttachmentInsertion,
 } from "@t3tools/client-runtime/composer-editor/attachment-insertion";
 import type { ComposerDraftContextRecords } from "./composerContextPresentation";
+import { ComposerDictationExtension, editDictation, showDictation } from "./composerDictation";
+import type { LiveDraft } from "../speech/liveDictation";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export interface ComposerPromptEditorHandle {
@@ -214,6 +216,8 @@ export interface ComposerPromptEditorHandle {
     contextIds: string[];
   };
   isCaretOnVisualEdge: (edge: "start" | "end") => boolean;
+  /** Takes dictated text while the person keeps editing. */
+  dictation: Pick<LiveDraft, "edit" | "show">;
 }
 
 export interface ComposerPromptEditorProps {
@@ -1274,6 +1278,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerContextReferenceExtension,
     ComposerChipSelectionExtension,
     ComposerImeSelectAll,
+    ComposerDictationExtension,
     ...(richText
       ? [
           ComposerMarkdownSourceExtension,
@@ -1441,6 +1446,7 @@ function ComposerPromptEditorTiptapInner(
   const [openCitation, setOpenCitation] = useState<OpenCitationComment | null>(null);
   const citationDraftRef = useRef<{ key: string; comment: string } | null>(null);
   const [isEmpty, setIsEmpty] = useState(value.length === 0);
+  const [showsDictation, setShowsDictation] = useState(false);
   const draftKey = props.answeringQuestion
     ? questionAnswerKey(props.draftKey ?? "")
     : (props.draftKey ?? "");
@@ -1449,6 +1455,7 @@ function ComposerPromptEditorTiptapInner(
     setRenderedDraftKey(draftKey);
     setOpenCitation(null);
     setIsEmpty(value.length === 0);
+    setShowsDictation(false);
   }
   const hiddenThread = use(HiddenThreadContext);
   const appliedDraftKeyRef = useRef(draftKey);
@@ -2334,6 +2341,8 @@ function ComposerPromptEditorTiptapInner(
 
     const applyRestoredHistoryState = (restoredState: EditorState) => {
       editor.view.updateState(restoredState);
+      // The words were set aside with the draft; a dictation still running shows its own again.
+      showDictation(editor, null);
       // Edits from another draft or answer were grouped last, so the next edit starts its own step.
       editor.view.dispatch(closeHistory(editor.state.tr));
       const replacements = skillChipReplacements(editor.state.doc, skillLabelFor, isKnownModel);
@@ -2678,6 +2687,13 @@ function ComposerPromptEditorTiptapInner(
           ? caretRect.top - edgeRect.top < threshold
           : edgeRect.bottom - caretRect.bottom < threshold;
       },
+      dictation: {
+        edit: (edit) => editor !== null && editDictation(editor, edit),
+        show: (words) => {
+          if (editor) showDictation(editor, words);
+          setShowsDictation(words !== null);
+        },
+      },
     }),
     [editor, focusAt, literalText, readSnapshot],
   );
@@ -2739,7 +2755,7 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-            {isEmpty && contextRecords.size === 0 && placeholder ? (
+            {isEmpty && !showsDictation && contextRecords.size === 0 && placeholder ? (
               <div
                 dir="auto"
                 className={cn(

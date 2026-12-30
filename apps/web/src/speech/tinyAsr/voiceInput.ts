@@ -4,7 +4,7 @@ import {
   type VoiceInputFailure,
   VoiceTranscriptionError,
 } from "@t3tools/client-runtime/voice-input";
-import type { SpeechStreamText, SpeechTranscriptionOptions } from "@t3tools/contracts/speech";
+import type { SpeechTranscriptionOptions } from "@t3tools/contracts/speech";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 
@@ -16,7 +16,7 @@ import {
 import { removeSpeechFillerWords } from "../../../../server/src/speech/fillerWords";
 import { createBrowserPcmCapture } from "../browserPcmCapture";
 import { loadTinyAsr, startTinyAsrDictation, transcribeWithTinyAsr } from "./client";
-import type { TinyAsrTranscript } from "./engine";
+import type { TinyAsrLiveText, TinyAsrTranscript } from "./engine";
 import { refreshTinyAsrModels, rememberTinyAsrLanguage, tinyAsrLanguages } from "./modelState";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
@@ -31,11 +31,7 @@ const cancelled = () =>
   });
 
 /** Applies the dictionary and the filler setting in the environments' order. */
-function finishTranscript(
-  { text, language }: TinyAsrTranscript,
-  options: SpeechTranscriptionOptions,
-) {
-  if (text) rememberTinyAsrLanguage(language);
+function correctText({ text, language }: TinyAsrTranscript, options: SpeechTranscriptionOptions) {
   const corrected = applySpeechAliases(text, options.speechCustomWords);
   return (
     options.speechRemoveFillerWords
@@ -44,13 +40,18 @@ function finishTranscript(
   ).trim();
 }
 
+function finishTranscript(transcript: TinyAsrTranscript, options: SpeechTranscriptionOptions) {
+  if (transcript.text) rememberTinyAsrLanguage(transcript.language);
+  return correctText(transcript, options);
+}
+
 /** Recognizes speech in this browser with TinyASR; audio never leaves the device. */
 export function createTinyAsrVoiceInputPlatform(input: {
   readonly hasAudioConsent: () => boolean;
   readonly getTranscriptionOptions: () => SpeechTranscriptionOptions;
   readonly getMicrophoneId: () => string | Promise<string>;
   readonly onLevel: (level: number) => void;
-  readonly onText: (text: SpeechStreamText) => void;
+  readonly onText: (text: TinyAsrLiveText) => void;
   readonly onError: (failure: VoiceInputFailure) => void;
 }) {
   return createBrowserPcmCapture(input, async ({ signal }, canStream) => {
@@ -92,7 +93,10 @@ export function createTinyAsrVoiceInputPlatform(input: {
     if (!canStream()) return batch;
 
     const dictation = startTinyAsrDictation(request, (text) => {
-      if (!signal.aborted) input.onText(text);
+      if (signal.aborted) return;
+      // The draft takes these words as they come, so they get the same corrections as at the end.
+      const committed = correctText({ ...text, text: text.committed }, options);
+      input.onText({ ...text, committed });
     });
     signal.addEventListener("abort", dictation.cancel, { once: true });
     const recorded: Float32Array[] = [];
