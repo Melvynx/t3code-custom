@@ -15,6 +15,7 @@ type Group = {
   group: { id: string; name: string };
   section: string;
   folderRow?: string | undefined;
+  partial?: boolean;
   collapsed: boolean;
 };
 declare global {
@@ -87,22 +88,30 @@ export function useSubchatLinks(threads: readonly EnvironmentThreadShell[]) {
  * sub-chat of another machine in a group, it goes under the chat that leads the group: the
  * oldest one the user started.
  */
-export function subchatParents(
+export function resolveSubchats(
   threads: readonly EnvironmentThreadShell[],
   delegatedUnderParent: ReadonlySet<string>,
   /** The parents the threads name themselves; the links and creators cover the others. */
   named: ReadonlyMap<string, string>,
   links: Relations | null,
   creators: SubchatCreators,
-): ReadonlyMap<string, string> {
-  const linked = new Map(
-    links?.edges.map(({ child, parent, parentEnvironment }) => [
-      `${links.environment}:${child}`,
-      `${parentEnvironment ?? links.environment}:${parent}`,
-    ]),
-  );
-  const creatorOf = (key: string) =>
-    named.get(key) ?? linked.get(key) ?? creators[key] ?? undefined;
+) {
+  // Keep the launch history even when one end is archived or on another shelf.
+  // Only the parents still listed below can affect nesting or status.
+  const direct = new Map<string, string>();
+  for (const [child, parent] of Object.entries(creators)) {
+    if (parent) direct.set(child, parent);
+  }
+  if (links) {
+    for (const { child, parent, parentEnvironment } of links.edges) {
+      direct.set(
+        `${links.environment}:${child}`,
+        `${parentEnvironment ?? links.environment}:${parent}`,
+      );
+    }
+  }
+  for (const [child, parent] of named) direct.set(child, parent);
+  const creatorOf = (key: string) => direct.get(key);
   const listed = threads.filter((thread) => hasOwnRow(thread, delegatedUnderParent));
   const keys = new Set(listed.map(keyOf));
   const leads = new Map<string, EnvironmentThreadShell>();
@@ -125,7 +134,7 @@ export function subchatParents(
     const parent = closestAmong(key, keys, creatorOf) ?? (lead && keyOf(lead));
     if (parent !== undefined) parents.set(key, parent);
   }
-  return parents;
+  return { parents, participants: new Set([...direct.keys(), ...direct.values()]) };
 }
 
 /** The first of `keys` met going up from `key`, past the parents that are not in them. */
@@ -187,6 +196,7 @@ export function useSubchatTree(
   parentByKey: ReadonlyMap<string, string>,
   /** Status sections draw their own headings in Active. */
   activeHeadings: boolean,
+  participants?: ReadonlySet<string>,
 ) {
   const [stored, setStored] = useLocalStorage("t3.sidebar.subchatsClosed", NONE_CLOSED, Closed);
   // Trees reopened to show the thread that was opened. They close again with the next launch.
@@ -201,8 +211,14 @@ export function useSubchatTree(
   for (const [id, g] of groups) {
     const parents = parentsAmong(g.members, parentByKey);
     const synthetic = isMadeTreeGroup(g.group);
-    const lonePin = g.section === "pinned" && g.members.length === 1;
-    if (!parents.size && !synthetic && !lonePin) continue;
+    // Keep a lone launch participant on one line in the parked shelves.
+    // A page showing just the first member of a larger group still needs its heading.
+    const parked = g.section === "settled" || g.section === "snoozed";
+    const loneChat =
+      g.members.length === 1 &&
+      !g.partial &&
+      (g.section === "pinned" || (parked && participants?.has(keyOf(g.members[0]!))));
+    if (!parents.size && !synthetic && !loneChat) continue;
     const keys = g.members.map(keyOf);
     // T3 names a new launch group after its parent. Keep an independent folder
     // heading when the user gave it its own name, even for a single tree.

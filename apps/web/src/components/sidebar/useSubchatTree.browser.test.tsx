@@ -4,7 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";
 import { arrangeTree, type Relations } from "./subchatTree";
 import { groupSubchats, listTasksAtWork } from "./subchatThreads";
-import { subchatParents, subchatRoots, useSubchatTree } from "./useSubchatTree";
+import { resolveSubchats, subchatRoots, useSubchatTree } from "./useSubchatTree";
 
 const thread = (id: string) =>
   ({
@@ -121,13 +121,13 @@ it("finds the top parent of a sub-chat, whatever groups the chats are in", () =>
   const threads = [thread("grandchild"), thread("child"), thread("parent"), other];
   const roots = subchatRoots(
     threads,
-    subchatParents(
+    resolveSubchats(
       threads,
       NONE,
       NO_PARENTS,
       { ...chain, edges: [...chain.edges, { parent: "parent", child: "elsewhere" }] },
       {},
-    ),
+    ).parents,
   );
   expect([...roots].map(([key, root]) => [key, root.id])).toEqual([
     ["env:grandchild", "parent"],
@@ -152,7 +152,7 @@ const on = (
   }) as unknown as EnvironmentThreadShell;
 
 it("links the chats of a group that spreads over machines", () => {
-  const found = subchatParents(
+  const { parents: found } = resolveSubchats(
     [
       on("vps", "remote child", "agent", "10:30"),
       on("vps", "later chat", "user", "10:20"),
@@ -185,7 +185,7 @@ it("links the chats of a group that spreads over machines", () => {
 
 it("puts a sub-chat of a VPS under the chat that created it, or the closest one above still listed", () => {
   const vps = (id: string) => on("vps", id, "agent", "10:30");
-  const found = subchatParents(
+  const { parents: found } = resolveSubchats(
     [
       on("env", "main", "user", "10:00"),
       vps("research"),
@@ -254,7 +254,7 @@ it("lists a delegated task under its parent while it works, and no other hidden 
   ];
   const listed = listTasksAtWork(input, new Set(["vps:linked"]));
   expect(listed.delegatedUnderParent.size).toBe(0);
-  const parents = subchatParents(
+  const { parents } = resolveSubchats(
     listed.threads,
     listed.delegatedUnderParent,
     listed.parents,

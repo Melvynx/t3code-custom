@@ -1,7 +1,7 @@
 import { useHideEmptyProjects } from "~/hooks/useHideEmptyProjects";
 import { useSidebarView } from "~/hooks/useSidebarView";
 import {
-  subchatParents,
+  resolveSubchats,
   subchatRoots,
   treeThreads,
   useSubchatLinks,
@@ -1327,7 +1327,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     reportFailure: false,
     reportDefect: false,
   });
-  const subchatParentByKey = subchatParents(
+  const { parents: subchatParentByKey, participants } = resolveSubchats(
     ungroupedThreads,
     delegatedUnderParent,
     namedParents,
@@ -1672,6 +1672,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeRowThreadKey,
     subchatParentByKey,
     statusSections === null,
+    participants,
   );
   const projectGroupKeys = new Map(
     projectGroups.flatMap((group) =>

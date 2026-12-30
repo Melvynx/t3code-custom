@@ -2206,8 +2206,8 @@ describe("showing and hiding sub-chats", () => {
   });
 });
 
-describe("pinned groups", () => {
-  it("lists one line per chat, and no heading above a lone sub-chat group", async () => {
+describe("pinned and settled groups", () => {
+  it("keeps a lone chat compact after pinning it or archiving its last sub-chat", async () => {
     using stack = new DisposableStack();
     const style = document.createElement("style");
     style.textContent = appCss;
@@ -2216,7 +2216,10 @@ describe("pinned groups", () => {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
-    window.localStorage.removeItem("t3.sidebar.view");
+    window.localStorage.setItem("t3.sidebar.view", JSON.stringify("status"));
+    window.localStorage.setItem("t3code:sidebar:settled-expanded", "true");
+    stack.defer(() => window.localStorage.removeItem("t3.sidebar.view"));
+    stack.defer(() => window.localStorage.removeItem("t3code:sidebar:settled-expanded"));
 
     const home = project("brain");
     const thread = (id: string, group?: { id: string; name: string }) =>
@@ -2228,6 +2231,20 @@ describe("pinned groups", () => {
         ...(group ? { group } : {}),
         pinnedAt: "2026-01-01T10:00:00.000Z",
       });
+    // The desktop still reports the launch after the child leaves the sidebar.
+    window.subchatTree = {
+      read: async () => ({
+        environment: home.environmentId,
+        edges: [{ parent: "Original", child: "Archived" }],
+      }),
+    };
+    stack.defer(() => delete window.subchatTree);
+    const settled = (id: string) => ({
+      ...thread(id, { id, name: `${id} group` }),
+      pinnedAt: null,
+      settledOverride: "settled" as const,
+      settledAt: "2026-01-01T11:00:00.000Z",
+    });
     const plain = { id: "plain", name: "🚀 Launch" };
     vi.mocked(useProjects).mockReturnValue([home]);
     vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([home.environmentId]));
@@ -2236,6 +2253,8 @@ describe("pinned groups", () => {
       thread("Emails", plain),
       thread("Ads", plain),
       thread("Alone"),
+      settled("Original"),
+      settled("Manual"),
     ]);
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);
     await using screen = await render(
@@ -2257,13 +2276,26 @@ describe("pinned groups", () => {
         Emails: "sidebar-row-subchat",
         Ads: "sidebar-row-subchat",
         Alone: "sidebar-row-folder",
+        Original: "sidebar-row-folder",
       }),
     );
     // The emoji that starts a group's name takes the place of its icon.
     await expect.element(screen.getByText("Launch", { exact: true })).toBeVisible();
+    expect(screen.container.querySelectorAll('[data-sidebar-row^="group:pinned:"]')).toHaveLength(
+      1,
+    );
     expect(
-      screen.container.querySelectorAll("button[aria-expanded][data-sidebar-row]").length,
-    ).toBe(1);
+      screen.container.querySelector('[data-sidebar-row="group:settled:Manual"]'),
+    ).not.toBeNull();
+    // The first desktop read replaces the heading. Wait for its exit animation, too.
+    await expect
+      .poll(() => screen.container.querySelector('[data-sidebar-row="group:settled:Original"]'))
+      .toBeNull();
+    expect(
+      screen.container
+        .querySelector('[data-sidebar-row="local:Original"]')
+        ?.getAttribute("data-sidebar-parent"),
+    ).toBe("shelf:settled");
     expect(screen.container.textContent).not.toContain("Insta");
     const left = (text: string) => {
       const range = document.createRange();
