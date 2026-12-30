@@ -86,6 +86,7 @@ export function TextFieldSpeechControls({
       {speech.available || speech.state.phase !== "idle" ? (
         <ComposerSpeechControls
           size="compact"
+          download={speech.download}
           state={speech.state}
           shortcutLabel={speech.shortcutLabel}
           disabled={disabled}

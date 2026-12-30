@@ -11,6 +11,7 @@ The `melvyn` branch is upstream [pingdotgg/t3code](https://github.com/pingdotgg/
 - Asking also lists a finished chat whose last reply asks you something in plain text, in French or English (`sidebar/replyAsksUser.ts`). It matches words, without any AI call, so it can miss a request or show one too many. A tree of sub-chats stays in Working while one of them works, and moves to Asking or Review when all have stopped; an approval, a question to answer in T3 or a failure brings it to Asking at once (`sidebar/sidebarStatusSections.ts`).
 - Icons: Phosphor in place of Lucide through the `t3-interface-icons` Vite alias (`src/lib/interfaceIcons.ts`).
 - Timeline: image reads rendered inline and clickable.
+- Dictation: [TinyASR](https://github.com/dkaraush/tinyasr), Telegram's open source model, as one more choice in Settings → Voice → Transcribe with (`apps/web/src/speech/tinyAsr/`). It runs in the app itself, in WebAssembly, so it also works for chats on a server, and the words show above the composer while you speak. French, English, German, Spanish, Italian and Portuguese; "Auto" listens for your computer's languages, English and French. The models (67 MB) are downloaded once from a fixed version, checked against their SHA-256 and kept on the device. The default engine does not change. To update it, change the WebAssembly in `vendor/`, the source URLs and the checksums in `models.ts` together.
 
 ![The sidebar grouped by status, and the option in the filter menu](images/group-by-status.png)
 

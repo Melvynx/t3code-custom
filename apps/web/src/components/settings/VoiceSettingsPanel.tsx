@@ -83,6 +83,7 @@ import {
   useCleanupGrant,
   useRawAudioChoice,
 } from "../../speech/voiceConsent";
+import { TINY_ASR_LABEL, TINY_ASR_LANGUAGES } from "../../speech/tinyAsr/models";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import {
@@ -131,6 +132,7 @@ import {
   useSpeechModelSizeFormatter,
 } from "./SpeechModelComparison";
 import { SpeechLanguageSelect } from "./SpeechLanguageSelect";
+import { TinyAsrModelRow, useTinyAsrDetails } from "./TinyAsrModelRow";
 import { filterSpeechModels, type SpeechModelSort } from "./speechModelBrowser";
 import { AdvancedSettings, useAdvancedSettingsOpen } from "./AdvancedSettings";
 import { ModelCatalogToolbar } from "./ModelCatalogToolbar";
@@ -152,6 +154,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 const OFF = "off";
 const UNSET = "unset";
 const DEVICE = "device";
+const TINY_ASR = "tinyasr";
 const SHORTCUT_MODES: Record<VoiceShortcutMode, { label: string | Msg; hint: string }> = {
   auto: {
     label: msg({ context: "dictation shortcut mode" })`Auto`,
@@ -1513,15 +1516,18 @@ export function VoiceSettingsPanel() {
       })),
     }));
   const cloudChoices = cloudGroups.flatMap((group) => group.choices);
+  const tinyAsr = useTinyAsrDetails();
   const destinationValue = destination.device
     ? DEVICE
-    : destination.cloudProvider
-      ? JSON.stringify(["cloud", destination.environmentId, destination.cloudProvider])
-      : destination.environmentId
-        ? JSON.stringify(["environment", destination.environmentId])
-        : destination.offerFirstRunSetup
-          ? UNSET
-          : OFF;
+    : destination.tinyAsr
+      ? TINY_ASR
+      : destination.cloudProvider
+        ? JSON.stringify(["cloud", destination.environmentId, destination.cloudProvider])
+        : destination.environmentId
+          ? JSON.stringify(["environment", destination.environmentId])
+          : destination.offerFirstRunSetup
+            ? UNSET
+            : OFF;
   const cloudEnvironment = environments.find(
     (env) => env.environmentId === pendingCloud?.environmentId,
   );
@@ -1559,7 +1565,7 @@ export function VoiceSettingsPanel() {
     <SettingsPageContainer
       searchTargetFallbacks={{
         "speech-language":
-          model || destination.cloudProvider || destination.device
+          model || destination.cloudProvider || destination.device || destination.tinyAsr
             ? undefined
             : "voice-transcription-destination",
         "speech-translate-to-english":
@@ -1609,6 +1615,7 @@ export function VoiceSettingsPanel() {
                   const chosen = environmentChoices.find((choice) => choice.value === value);
                   if (value === OFF) chooseAudioDestination(null);
                   else if (value === DEVICE) chooseAudioDestination({ kind: "device" });
+                  else if (value === TINY_ASR) chooseAudioDestination({ kind: "tinyasr" });
                   else if (chosen)
                     chooseAudioDestination({
                       kind: "environment",
@@ -1625,6 +1632,8 @@ export function VoiceSettingsPanel() {
                     <span className="flex min-w-0 items-center gap-2">
                       {destination.device ? (
                         <LaptopIcon aria-hidden className="size-4" />
+                      ) : destination.tinyAsr ? (
+                        <AudioLinesIcon aria-hidden className="size-4" />
                       ) : destination.cloudProvider ? (
                         <CloudSpeechLogo provider={destination.cloudProvider} />
                       ) : destination.environmentId ||
@@ -1636,6 +1645,8 @@ export function VoiceSettingsPanel() {
                       <span className="truncate">
                         {destination.device ? (
                           appleSpeechLabel
+                        ) : destination.tinyAsr ? (
+                          TINY_ASR_LABEL
                         ) : destination.cloudProvider ? (
                           <T>
                             <Var>{CLOUD_SPEECH_LABELS[destination.cloudProvider]}</Var>
@@ -1678,6 +1689,21 @@ export function VoiceSettingsPanel() {
                       </SelectItem>
                     </SelectGroup>
                   )}
+                  <SelectGroup>
+                    <SelectGroupLabel>
+                      <T>In this app</T>
+                    </SelectGroupLabel>
+                    <SelectItem value={TINY_ASR}>
+                      <span className="flex items-start gap-2">
+                        <AudioLinesIcon aria-hidden className="mt-0.5 size-4" />
+                        <span className="flex min-w-0 flex-col">
+                          {TINY_ASR_LABEL}
+                          <span className="text-xs text-muted-foreground">{tinyAsr.languages}</span>
+                          <span className="text-xs text-muted-foreground">{tinyAsr.size}</span>
+                        </span>
+                      </span>
+                    </SelectItem>
+                  </SelectGroup>
                   {environmentChoices.length > 0 && (
                     <SelectGroup>
                       <SelectGroupLabel>
@@ -1783,6 +1809,7 @@ export function VoiceSettingsPanel() {
             catalog={catalog}
           />
         ) : null}
+        {destination.tinyAsr ? <TinyAsrModelRow /> : null}
         {!destination.cloudProvider && !destination.device && catalog.loading ? (
           <SettingsRow
             title={gt`Language`}
@@ -1790,7 +1817,7 @@ export function VoiceSettingsPanel() {
             control={<Skeleton shape="card" className="h-8 w-40 sm:h-7" />}
           />
         ) : null}
-        {(model || destination.cloudProvider || destination.device) && (
+        {(model || destination.cloudProvider || destination.device || destination.tinyAsr) && (
           <SettingsRow
             {...setting("speech-language")}
             devicePreference
@@ -1798,13 +1825,15 @@ export function VoiceSettingsPanel() {
             description={
               destination.device
                 ? gt`Automatic uses your Mac’s language. The first use of a language downloads it.`
-                : destination.cloudProvider
-                  ? gt`The provider detects your language automatically.`
-                  : model?.supportsLanguageDetection
-                    ? gt`${{ model: model.model }} detects the language automatically.`
-                    : model
-                      ? gt`${{ model: model.model }} uses one fixed language.`
-                      : gt`This model uses one fixed language.`
+                : destination.tinyAsr
+                  ? gt`Automatic listens for ${{ languages: tinyAsr.automaticLanguages }}. Choose one language to hear only that one.`
+                  : destination.cloudProvider
+                    ? gt`The provider detects your language automatically.`
+                    : model?.supportsLanguageDetection
+                      ? gt`${{ model: model.model }} detects the language automatically.`
+                      : model
+                        ? gt`${{ model: model.model }} uses one fixed language.`
+                        : gt`This model uses one fixed language.`
             }
             control={
               <SpeechLanguageSelect
@@ -1816,9 +1845,11 @@ export function VoiceSettingsPanel() {
                 model={
                   destination.device
                     ? { languages: appleSpeechLanguages, supportsLanguageDetection: true }
-                    : destination.cloudProvider
-                      ? cloudSpeechLanguages
-                      : model
+                    : destination.tinyAsr
+                      ? { languages: TINY_ASR_LANGUAGES, supportsLanguageDetection: true }
+                      : destination.cloudProvider
+                        ? cloudSpeechLanguages
+                        : model
                 }
               />
             }
@@ -1962,14 +1993,20 @@ export function VoiceSettingsPanel() {
               description={
                 destination.device
                   ? gt`Apple Speech handles silence itself.`
-                  : destination.cloudProvider === "openai"
-                    ? gt`OpenAI handles silence itself.`
-                    : gt`Skip silence and background noise before transcribing.`
+                  : destination.tinyAsr
+                    ? gt`TinyASR handles silence itself.`
+                    : destination.cloudProvider === "openai"
+                      ? gt`OpenAI handles silence itself.`
+                      : gt`Skip silence and background noise before transcribing.`
               }
               control={
                 <Switch
                   aria-label={gt`Silence filtering`}
-                  disabled={destination.device || destination.cloudProvider === "openai"}
+                  disabled={
+                    destination.device ||
+                    destination.tinyAsr ||
+                    destination.cloudProvider === "openai"
+                  }
                   checked={settings.speechSilenceFiltering}
                   onCheckedChange={(checked) =>
                     void updateClientSettings({ speechSilenceFiltering: checked })

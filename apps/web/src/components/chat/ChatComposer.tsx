@@ -213,6 +213,7 @@ import {
   useEnvironmentSpeechInput,
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
+import { ComposerDictationTranscript } from "./ComposerDictationTranscript";
 import {
   ComposerDictationLevelPill,
   ComposerSpeechControls,
@@ -2574,11 +2575,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     <div
       data-chat-composer-dictation-pill="true"
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center",
+        "pointer-events-none absolute inset-x-0 bottom-full z-20 flex flex-col items-center gap-2",
         // Both sit centered above the composer, so the pill moves above the button.
         props.scrollToEndShown && !composerSuggestionsVisible ? "mb-12" : "mb-2",
       )}
     >
+      <ComposerDictationTranscript ownerKey={questionAttachmentTarget ?? composerDraftTargetKey} />
       <ComposerDictationLevelPill
         ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
         live={speechInput.state.phase === "recording"}

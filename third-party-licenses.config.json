@@ -23,6 +23,13 @@
       "noticeFile": "apps/web/src/components/files/office/LICENSE.opencode"
     },
     {
+      "name": "TinyASR",
+      "bundles": ["web"],
+      "license": "Apache-2.0",
+      "sourceUrl": "https://github.com/dkaraush/tinyasr",
+      "noticeFile": "apps/web/src/speech/tinyAsr/vendor/LICENSE"
+    },
+    {
       "bundles": ["desktop", "web"],
       "license": "MIT",
       "name": "Ionic keyboard assist",

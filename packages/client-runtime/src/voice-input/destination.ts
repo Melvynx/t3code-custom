@@ -12,6 +12,8 @@ export const voiceAudioGrantSavedKey = (id: string) =>
 export const AudioDestination = Schema.Union([
   VoiceTranscriptionDestination,
   Schema.Struct({ kind: Schema.Literal("device") }),
+  // Recognized by the web client itself, on whatever device it runs.
+  Schema.Struct({ kind: Schema.Literal("tinyasr") }),
 ]);
 export type AudioDestination = typeof AudioDestination.Type;
 
