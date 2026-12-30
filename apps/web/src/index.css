@@ -135,11 +135,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --control-radius: 0.5rem;
   --sidebar-content-inset: 0.5rem;
   --sidebar-control-gap: 0.5rem;
-  --sidebar-icon-color: color-mix(
-    in srgb,
-    var(--contrast-sidebar-muted-foreground) 85%,
-    var(--sidebar)
-  );
+  --sidebar-icon-color: var(--contrast-sidebar-foreground);
   --sidebar-row-content-inset: 0.625rem;
   --command-shell-inset: 0.5rem;
   --command-content-inset: 1rem;
@@ -1951,11 +1947,10 @@ body {
   font-variant-ligatures: none;
 }
 
-/* Lighter default icon stroke. In the base layer so stroke-* utilities still win; any
-   CSS beats lucide's stroke-width="2" attribute. */
 @layer base {
-  :where(svg.lucide[stroke-width="2"]) {
-    stroke-width: 1.75;
+  /* Keep Lucide's rounded 2-unit stroke. Small controls need a little more weight. */
+  :where(svg.lucide[stroke-width="2"]:is(.size-3, .size-3\.5, .size-4)) {
+    stroke-width: 2.2;
   }
 
   /* Chromium 151-153 reshapes edited text from a reused prefix, so ligatures

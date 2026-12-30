@@ -316,7 +316,7 @@ export function SidebarProjectScopeMenu({
             />
           </span>
         ) : (
-          <ListFilterIcon className="size-4" />
+          <ListFilterIcon className="size-5" />
         )}
         {filtered ? (
           <span

@@ -4,7 +4,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon } from "lucide-react";
+import { CalendarIcon, PencilIcon, PlayIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
 import { textDirection } from "~/textDirection";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
@@ -185,11 +185,11 @@ export function ThreadAutomationsPanel(props: {
               THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
             )}
           >
-            <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
-              <CalendarClockIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+            <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center">
+              <CalendarIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
               <span
                 className={cn(
-                  "absolute -right-1 -top-1 size-1.5 rounded-full",
+                  "absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-2 ring-background",
                   STATUS_DOT_CLASS[reportedScheduledRunStatus(task)],
                 )}
                 aria-hidden

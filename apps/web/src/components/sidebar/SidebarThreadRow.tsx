@@ -295,7 +295,7 @@ export function SidebarProviderStack(props: {
         acpRegistryIconUrl={currentEntry.acpRegistryIconUrl}
         showBadge={showInstanceBadge}
         size="compact"
-        iconClassName="opacity-60"
+        iconClassName="size-4"
       />
     </span>
   );
@@ -576,7 +576,7 @@ type SortableThreadRowBag = Pick<
 export const draftSurfaceClassName = "bg-warning/4 hover:bg-warning/8";
 /** Stronger inside a colored group, whose own tint mutes the amber. */
 const groupedDraftSurfaceClassName = "bg-warning/8 hover:bg-warning/12";
-export const draftPenClassName = "size-3 shrink-0 text-warning-foreground";
+export const draftPenClassName = "size-3.5 shrink-0 text-warning-foreground";
 
 /** A card's height in rem, from the lines it shows; summed in px at the 16px default. */
 export function sidebarCardHeightRem(input: {
@@ -708,7 +708,7 @@ export function TopStatusIcon(props: {
   const Icon = TOP_STATUS_ICONS[props.icon];
   // Icons center on the line box; Inter's caps sit half a pixel above its middle.
   return (
-    <Icon aria-hidden className={cn("size-3.5 shrink-0 -translate-y-[0.5px]", props.className)} />
+    <Icon aria-hidden className={cn("size-4 shrink-0 -translate-y-[0.5px]", props.className)} />
   );
 }
 
@@ -1360,7 +1360,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
     shouldRecede &&
       (status === "preparing" || status === "working") &&
-      "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
+      "opacity-90 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1564,7 +1564,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             type="button"
             aria-label={gt`Unpin thread`}
             onClick={handleUnpinClick}
-            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-muted-foreground/65 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-icon-muted outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
         label={
@@ -1575,19 +1575,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         <PinIcon
           aria-hidden
-          className="size-3 shrink-0 group-hover/unpin:hidden group-focus-visible/unpin:hidden"
+          className="size-3.5 shrink-0 group-hover/unpin:hidden group-focus-visible/unpin:hidden"
         />
         <PinOffIcon
           aria-hidden
-          className="hidden size-3 shrink-0 group-hover/unpin:block group-focus-visible/unpin:block"
+          className="hidden size-3.5 shrink-0 group-hover/unpin:block group-focus-visible/unpin:block"
         />
       </SharedTooltipTrigger>
     ) : (
-      <PinIcon
-        aria-label={gt`Pinned`}
-        role="img"
-        className="size-3 shrink-0 text-muted-foreground/65"
-      />
+      <PinIcon aria-label={gt`Pinned`} role="img" className="size-3.5 shrink-0 text-icon-muted" />
     )
   ) : null;
 

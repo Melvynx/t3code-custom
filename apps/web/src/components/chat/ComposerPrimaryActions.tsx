@@ -1,4 +1,3 @@
-import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react";
 import {
   memo,
   useEffect,
@@ -10,7 +9,13 @@ import {
   type Ref,
 } from "react";
 import { msg, useGT, useMessages } from "gt-react";
-import { CheckIcon, ChevronLeftIcon, Minimize2Icon, PlayIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  CornerDownLeftIcon,
+  Minimize2Icon,
+  PlayIcon,
+} from "lucide-react";
 import { useEnvironmentIdentificationMode } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -551,7 +556,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           <CheckIcon className="size-4" aria-hidden="true" />
         ) : (
           // Queue and steer keep the same key as a normal send, like Claude; the tooltip says which.
-          <ArrowElbowDownLeftIcon size={17} weight="bold" aria-hidden="true" />
+          <CornerDownLeftIcon className="size-[17px]" strokeWidth={2.4} aria-hidden="true" />
         )}
       </span>
     </button>

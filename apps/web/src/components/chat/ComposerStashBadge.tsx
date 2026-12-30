@@ -1,4 +1,4 @@
-import { StackSimpleIcon } from "@phosphor-icons/react";
+import { LayersIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { memo } from "react";
 
@@ -52,7 +52,7 @@ export const ComposerStashBadge = memo(function ComposerStashBadge(props: {
         }
         label={props.shortcutLabel ? `${label} (${props.shortcutLabel})` : label}
       >
-        <StackSimpleIcon aria-hidden className="size-4 shrink-0" />
+        <LayersIcon aria-hidden className="size-4 shrink-0" />
         <span
           // Remounting the count per stash restarts its CSS pulse; no timer has to end it.
           key={props.pulseKey}

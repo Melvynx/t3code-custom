@@ -1,4 +1,3 @@
-import { PlusIcon } from "@phosphor-icons/react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   ChatAttachment,
@@ -17,6 +16,7 @@ import {
   ImageIcon,
   KeyRoundIcon,
   PlayIcon,
+  PlusIcon,
   XIcon,
 } from "lucide-react";
 import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";

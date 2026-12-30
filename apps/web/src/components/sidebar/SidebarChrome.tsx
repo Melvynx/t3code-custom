@@ -174,7 +174,7 @@ function HistoryNavigationButton({
       }
       side="bottom"
     >
-      <Icon className="size-3.5" />
+      <Icon className="size-5" />
     </SharedTooltipTrigger>
   );
 }
