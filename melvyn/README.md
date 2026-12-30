@@ -73,6 +73,10 @@ Then quit the app and run `melvyn/install.sh && melvyn/auto-update.sh on`.
 
 `themes/claude-code.json` is the Claude Code theme (dark, `#191919` canvas, `#68a9ee` accent). `install.sh` copies it to `~/.t3-personal/userdata/themes/` and fills in the machine ID. It can also be imported in Settings → Appearance.
 
+## Settings
+
+`settings/` holds Melvyn's own T3 settings: `settings.json` for the server (theme, thread groups, favorite models) and `client-settings.json` for the app (sidebar, composer, diffs, thread details). `install.sh` copies them on a first install only, so an existing install keeps its own. Shortcuts are T3's defaults. Left out on purpose: accounts, tokens, folders, microphones, and what the app stores for each device, such as "Group by status" (filter menu) and the dictation engine (Settings → Voice).
+
 ## Daily upgrade
 
 Melvyn's own job, not for other machines: it pushes to this repo and runs Claude without permission prompts. Everyone else uses `auto-update.sh`.

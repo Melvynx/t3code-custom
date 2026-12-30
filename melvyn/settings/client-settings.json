@@ -18,5 +18,8 @@
     "repositories": true,
     "branch": false,
     "workspace": false
-  }
+  },
+  "composerRichTextEnabled": false,
+  "diffFilesCollapsed": false,
+  "sidebarWorkingShelfEnabled": false
 }

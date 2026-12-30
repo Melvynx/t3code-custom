@@ -5,5 +5,23 @@
   "defaultAppearanceSetAt": "__NOW__",
   "threadGroupsEnabled": true,
   "idleCompaction": "onReturn",
-  "autoUpdateProviders": true
+  "autoUpdateProviders": true,
+  "favorites": [
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol"
+    },
+    {
+      "provider": "antigravity",
+      "model": "gemini-4-neon"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.3-astra"
+    },
+    {
+      "provider": "claudeAgent",
+      "model": "claude-opus-5-6"
+    }
+  ]
 }
