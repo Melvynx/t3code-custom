@@ -834,6 +834,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     activeEnvironment: activeEnvironmentOption,
     canPickEnvironment: hasMultipleEnvironments,
   });
+  const namesMachine = showEnvironmentIndicator || activeEnvironmentOption !== null;
   const [attachStrip, labelsOverflow] = useLabelsOverflow();
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
@@ -927,7 +928,8 @@ export const BranchToolbar = memo(function BranchToolbar({
           <RunContextSelector {...runContextProps} />
         </div>
       ) : null}
-      {showGitControls || showEnvironmentIndicator ? (
+      {/* Melvyn's build: the machine is always named, so the row is never empty without Git. */}
+      {showGitControls || namesMachine ? (
         <div
           className={cn(
             "min-h-7 min-w-10 items-center gap-1 sm:min-h-6",
@@ -936,7 +938,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             "min-w-0 flex-initial",
           )}
         >
-          {showEnvironmentIndicator && availableEnvironments && (
+          {namesMachine && availableEnvironments && (
             <>
               <BranchToolbarEnvironmentSelector
                 autoEnvironmentLabel={autoEnvironmentLabel}
