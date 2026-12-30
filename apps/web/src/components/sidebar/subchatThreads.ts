@@ -13,10 +13,6 @@ const TREE_GROUP = "subchats:";
 export const threadKeyOf = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 
-/** Whether a group is a sub-chat tree by its name, or one the sidebar made for a tree. */
-export const isTreeGroup = (group: Pick<ThreadGroup, "name"> | null | undefined) =>
-  group?.name.startsWith("🎛") === true;
-
 export const isMadeTreeGroup = (group: Pick<ThreadGroup, "id">) => group.id.startsWith(TREE_GROUP);
 
 /** The thread whose agent delegated, forked or natively started this one, by key. */
@@ -110,7 +106,10 @@ export function groupSubchats(
     const key = threadKeyOf(thread);
     if (!parents.has(key) && !above.has(key)) return thread;
     const rootKey = sidebarStatusRoot(key, parents);
-    const group = byKey.get(rootKey)?.group ?? { id: `${TREE_GROUP}${rootKey}`, name: "🎛" };
+    const group = byKey.get(rootKey)?.group ?? {
+      id: `${TREE_GROUP}${rootKey}`,
+      name: byKey.get(rootKey)?.title ?? thread.title,
+    };
     if (thread.group?.id === group.id) return thread;
     const known = groupedRows.get(thread);
     if (known?.group?.id === group.id && known.group.name === group.name) return known;

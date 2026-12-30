@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { randomUUID } from "../lib/utils";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -45,7 +46,12 @@ const GroupIconEditor = lazy(() => import("./ThreadGroupIconEditor"));
 type Thread = EnvironmentThreadShell;
 type Request =
   | { kind: "add"; threads: readonly Thread[] }
-  | { kind: "rename" | "dissolve"; threads: readonly Thread[]; group: ThreadGroup };
+  | {
+      kind: "rename" | "dissolve";
+      threads: readonly Thread[];
+      group: ThreadGroup;
+      folderOnly?: boolean;
+    };
 
 const useRequest = create<{ request: (Request & { key: string }) | null }>(() => ({
   request: null,
@@ -194,7 +200,7 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
     request.kind === "add" ? searchableGroupsAtom : EMPTY_SEARCHABLE_GROUPS_ATOM,
   );
   const memberCount = useAtomValue(
-    request.kind === "rename"
+    request.kind === "rename" && !request.folderOnly
       ? visibleGroupMemberCountAtom(request.group.id)
       : ZERO_MEMBER_COUNT_ATOM,
   );
@@ -229,11 +235,19 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
 
   const apply = async (target: ThreadGroup | null) => {
     setBusy(true);
-    // A rename or ungroup covers every member, including threads a filter or the archive hides.
-    const targets =
-      request.kind === "add"
-        ? pendingThreads
-        : readThreadShells().filter((thread) => thread.group?.id === request.group.id);
+    let targets = pendingThreads;
+    if (request.kind !== "add") {
+      const all = readThreadShells().filter((thread) => thread.group?.id === request.group.id);
+      targets = all;
+      if (request.folderOnly) {
+        const keyOf = (thread: Thread) =>
+          scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+        const selected = new Set(request.threads.map(keyOf));
+        targets = all.filter((thread) => selected.has(keyOf(thread)));
+        // One group id cannot have two names when the folders merge again.
+        if (target && targets.length < all.length) target = { ...target, id: randomUUID() };
+      }
+    }
     // A thread may move away and back while another server is still saving.
     const attempt = pendingThreadsAtom(
       request.kind === "add" ? targets.map((thread) => ({ thread, conflict: true })) : [],
@@ -331,7 +345,7 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
                   fallbackName={request.group.name}
                   icon={icon}
                   onIconChange={setIcon}
-                  count={memberCount}
+                  count={request.folderOnly ? request.threads.length : memberCount}
                 />
               </Suspense>
             ) : removing ? null : (

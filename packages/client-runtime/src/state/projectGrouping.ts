@@ -251,6 +251,18 @@ export function resolveGroupDefaultProject<TProject extends EnvironmentProject>(
   );
 }
 
+/** A scope saved before the sidebar changed its grouping mode or a project's override. */
+export function matchesProjectScopeKey(
+  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot" | "repositoryIdentity">,
+  key: string,
+): boolean {
+  return (
+    derivePhysicalProjectKey(project) === key ||
+    deriveRepositoryScopedKey(project, "repository") === key ||
+    deriveRepositoryScopedKey(project, "repository_path") === key
+  );
+}
+
 export function resolveScratchProjectScopeKey(
   key: string | null,
   projects: ReadonlyArray<

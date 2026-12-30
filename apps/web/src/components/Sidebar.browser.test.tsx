@@ -1857,6 +1857,85 @@ describe("sidebar status view", () => {
 });
 
 describe("sidebar sub-chats", () => {
+  it("keeps a shared group's heading, collapse and open row local to each folder", async () => {
+    using stack = new DisposableStack();
+    const previous = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previous));
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: true,
+      sidebarProjectSortOrder: "updated_at",
+    });
+    window.localStorage.removeItem("t3.sidebar.view");
+    window.localStorage.removeItem("t3code:sidebar:collapsed-groups");
+    stack.defer(() => window.localStorage.removeItem("t3code:sidebar:collapsed-groups"));
+    const home = project("home");
+    const other = project("other");
+    const pinned = { ...project("pinned"), pinnedAt: "2026-01-01T10:00:00.000Z" };
+    const thread = (id: string, folder: Project, minute: number, grouped = true) =>
+      makeThreadFixture({
+        environmentId: folder.environmentId,
+        id: ThreadId.make(id),
+        projectId: folder.id,
+        title: id,
+        latestUserMessageAt: `2026-01-01T12:${String(minute).padStart(2, "0")}:00.000Z`,
+        ...(grouped ? { group: { id: "shared", name: "Launch plan" } } : {}),
+      });
+    window.subchatTree = {
+      read: async () => ({
+        environment: home.environmentId,
+        edges: [{ parent: "Main", child: "Child" }],
+      }),
+    };
+    stack.defer(() => delete window.subchatTree);
+    vi.mocked(useProjects).mockReturnValue([other, home, pinned]);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([home.environmentId]));
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      thread("Main", home, 40),
+      thread("Child", other, 30),
+      thread("Open", home, 15),
+      thread("Elsewhere", other, 20),
+      thread("Second", other, 12),
+      { ...thread("Parked", other, 55, false), settledOverride: "settled" },
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(home.environmentId, ThreadId.make("Open")),
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: "local:Open", pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const headings = () => [
+      ...screen.container.querySelectorAll<HTMLButtonElement>(
+        '[data-sidebar-row^="group:active:"]',
+      ),
+    ];
+    const row = (id: string) =>
+      screen.container.querySelector<HTMLElement>(`[data-sidebar-row="local:${id}"]`);
+    await vi.waitFor(() => {
+      expect(row("Child")?.dataset.sidebarParent).toBe("local:Main");
+      expect(headings().map((heading) => heading.dataset.sidebarParent)).toEqual([
+        "folder:local:/projects/home",
+        "folder:local:/projects/other",
+      ]);
+    });
+    expect(
+      screen.container.querySelector('[data-sidebar-row="folder:local:/projects/pinned"]'),
+    ).not.toBeNull();
+    expect(row("Main")?.dataset.sidebarParent).toBe(headings()[0]!.dataset.sidebarRow);
+    expect(row("Elsewhere")?.dataset.sidebarParent).toBe(headings()[1]!.dataset.sidebarRow);
+    await userEvent.click(headings()[0]!);
+    await vi.waitFor(() => expect(row("Main")).toBeNull());
+    expect(row("Child")).toBeNull();
+    expect(row("Open")).not.toBeNull();
+    expect(row("Elsewhere")).not.toBeNull();
+    expect(headings()[1]!.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(headings()[0]!);
+    await vi.waitFor(() => expect(row("Child")?.dataset.sidebarParent).toBe("local:Main"));
+  });
+
   it("lists a sub-chat under its parent when it works in another project, with that project's icon", async () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
@@ -1910,6 +1989,11 @@ describe("sidebar sub-chats", () => {
     );
     const row = (id: string) =>
       screen.container.querySelector<HTMLElement>(`[data-sidebar-row$=":${id}"]`)!;
+    const heading = screen.container.querySelector<HTMLElement>(
+      '[data-sidebar-row^="group:active:"]',
+    )!;
+    expect(heading.textContent).toContain("Ads");
+    expect(row("Main").dataset.sidebarParent).toBe(heading.dataset.sidebarRow);
     expect(row("Montage").dataset.sidebarParent).toBe(row("Main").dataset.sidebarRow);
     expect(row("Montage").querySelector('[data-slot="project-monogram"]')).not.toBeNull();
     expect(row("Unrelated").querySelector('[data-slot="project-monogram"]')).toBeNull();
@@ -2242,7 +2326,7 @@ describe("sidebar sub-chats on several machines", () => {
       const nameOf = (key: string | undefined) => key?.replace(/^.*:/, "");
       await vi.waitFor(() =>
         expect(rows().map((row) => [nameOf(row.dataset.sidebarRow), row.dataset.testid])).toEqual([
-          ["Main", "sidebar-row-folder"],
+          ["Main", pinned ? "sidebar-row-folder" : "sidebar-row-subchat"],
           ["Local", "sidebar-row-subchat"],
           ["Remote", "sidebar-row-subchat"],
         ]),

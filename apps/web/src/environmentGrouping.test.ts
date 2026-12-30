@@ -7,6 +7,7 @@ import {
   buildSidebarProjectSnapshots,
   filterSidebarProjectScopeKeysByEnvironment,
   resolveSidebarProjectScope,
+  sidebarProjectScopeStorageKeys,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -73,6 +74,42 @@ describe("environment grouping", () => {
     expect(
       buildPhysicalToLogicalProjectKeyMap({ ...differentOptions, primaryEnvironmentId: null }),
     ).not.toBe(changed);
+  });
+
+  it("keeps the selected workspaces when a repository splits, merges, or gets an override", () => {
+    const root = makeProject({
+      repositoryIdentity: { ...repositoryIdentity, rootPath: "/tmp/shared-repo" },
+    });
+    const sub = { ...root, id: ProjectId.make("sub"), workspaceRoot: "/tmp/shared-repo/web" };
+    const groups = (
+      sidebarProjectGroupingMode: "repository" | "repository_path" | "separate",
+      sidebarProjectGroupingOverrides = {},
+    ) =>
+      buildSidebarProjectSnapshots({
+        projects: [
+          root,
+          sub,
+          makeProject({ id: ProjectId.make("other"), workspaceRoot: "/other" }),
+        ],
+        primaryEnvironmentId,
+        settings: { sidebarProjectGroupingMode, sidebarProjectGroupingOverrides },
+        resolveEnvironmentLabel: () => null,
+      });
+    const repo = repositoryIdentity.canonicalKey;
+    const split = ["env-primary:/tmp/shared-repo", "env-primary:/tmp/shared-repo/web"];
+    const saved = sidebarProjectScopeStorageKeys({ groups: groups("repository"), keys: [repo] });
+    const selected = (snapshots: ReturnType<typeof groups>, keys: string[]) =>
+      resolveSidebarProjectScope({ groups: snapshots, keys, canClearMissingScope: true })
+        .projectScopeKeys;
+    expect(selected(groups("separate"), [repo])).toEqual(split);
+    expect(selected(groups("repository_path"), saved)).toEqual([repo, repo + "::web"]);
+    expect(selected(groups("repository", { [split[1]!]: "separate" }), saved)).toEqual([
+      repo,
+      split[1],
+    ]);
+    expect(selected(groups("separate"), [repo + "::web"])).toEqual([split[1]]);
+    expect(selected(groups("repository"), split)).toEqual([repo]);
+    expect(selected(groups("separate"), saved)).toEqual(split);
   });
 
   it("keeps the project when switching hosts through an empty selection", () => {

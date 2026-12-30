@@ -51,6 +51,29 @@ function resolveThreadActivityTimestampMs(
   return toSortableTimestamp(thread.updatedAt) ?? 0;
 }
 
+/** Rank the actual contents of folders, after shelf placement and before clipping previews. */
+export function sortActiveProjectFolders<
+  T extends {
+    readonly group: { readonly pinned: boolean; readonly archived: boolean };
+    readonly threads: readonly Pick<
+      EnvironmentThreadShell,
+      "latestUserMessageAt" | "latestRun" | "updatedAt"
+    >[];
+  },
+>(folders: readonly T[]): T[] {
+  return folders
+    .map((folder) => ({
+      folder,
+      tier: folder.group.archived ? 2 : folder.group.pinned ? 0 : 1,
+      latest: folder.threads.reduce(
+        (latest, thread) => Math.max(latest, resolveThreadActivityTimestampMs(thread)),
+        Number.NEGATIVE_INFINITY,
+      ),
+    }))
+    .sort((a, b) => a.tier - b.tier || b.latest - a.latest)
+    .map(({ folder }) => folder);
+}
+
 export function resolveSettledThreadTimestamp(thread: SettledThreadTimestampInput): string | null {
   if (thread.settledAt != null && toSortableTimestamp(thread.settledAt) !== null) {
     return thread.settledAt;

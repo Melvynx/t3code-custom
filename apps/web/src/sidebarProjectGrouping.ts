@@ -5,6 +5,7 @@ import {
   buildProjectGroups,
   derivePhysicalProjectKey,
   isPickableProjectMember,
+  matchesProjectScopeKey,
   pickableProjectGroups,
   resolveScratchProjectScopeKey,
   selectGroupDefaultProject,
@@ -94,33 +95,55 @@ export function getSidebarProjectSettingsKey(
   );
 }
 
-export function resolveSidebarProjectScopeKey(input: {
+interface SidebarScopeInput {
   readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
-  readonly key: string | null;
+  readonly keys: readonly string[];
   readonly settings?: ProjectGroupingSettings;
   readonly canClearMissingScope?: boolean;
-}): string | null {
-  if (input.key === null) return null;
-  const group =
-    input.groups.find((candidate) => candidate.projectKey === input.key) ??
-    input.groups.find(
-      (candidate) =>
-        candidate.isScratch &&
-        resolveScratchProjectScopeKey(input.key, candidate.memberProjects, input.settings) ===
-          candidate.projectKey,
-    );
-  return group?.projectKey ?? (input.canClearMissingScope ? null : input.key);
 }
 
-export function resolveSidebarProjectScopeKeys(input: {
-  readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
-  readonly keys: ReadonlyArray<string>;
-  readonly settings?: ProjectGroupingSettings;
-  readonly canClearMissingScope?: boolean;
-}): string[] {
-  return [
-    ...new Set(input.keys.flatMap((key) => resolveSidebarProjectScopeKey({ ...input, key }) ?? [])),
-  ];
+function groupsForScopeKey(input: SidebarScopeInput, key: string) {
+  const exact = input.groups.find((group) => group.projectKey === key);
+  if (exact) return [exact];
+  return input.groups.filter((group) =>
+    group.isScratch
+      ? resolveScratchProjectScopeKey(key, group.memberProjects, input.settings) ===
+        group.projectKey
+      : group.memberProjects.some((member) => matchesProjectScopeKey(member, key)),
+  );
+}
+
+// Keep the selected workspaces through splits and merges, even when a repository root
+// keeps the same key as the former group. Unloaded workspaces keep their saved keys.
+export function sidebarProjectScopeStorageKeys(input: SidebarScopeInput): string[] {
+  const keys = new Set<string>();
+  for (const key of input.keys) {
+    const groups = groupsForScopeKey(input, key);
+    if (
+      groups.length === 0 ||
+      groups.some((group) =>
+        group.memberProjects.some((member) => member.physicalProjectKey === key),
+      )
+    ) {
+      keys.add(key);
+      continue;
+    }
+    for (const group of groups) {
+      if (group.isScratch) keys.add(group.projectKey);
+      else for (const member of group.memberProjects) keys.add(member.physicalProjectKey);
+    }
+  }
+  return [...keys];
+}
+
+export function resolveSidebarProjectScopeKeys(input: SidebarScopeInput): string[] {
+  const keys = new Set<string>();
+  for (const key of input.keys) {
+    const groups = groupsForScopeKey(input, key);
+    if (!groups.length && !input.canClearMissingScope) keys.add(key);
+    for (const group of groups) keys.add(group.projectKey);
+  }
+  return [...keys];
 }
 
 export function filterSidebarProjectScopeKeysByEnvironment(input: {
@@ -140,13 +163,11 @@ export function filterSidebarProjectScopeKeysByEnvironment(input: {
       .map((group) => group.projectKey),
   );
   return input.keys.filter(
-    (key) => !hidden.has(resolveSidebarProjectScopeKey({ ...input, key }) ?? key),
+    (key) => !groupsForScopeKey(input, key).some((group) => hidden.has(group.projectKey)),
   );
 }
 
-export function resolveSidebarProjectScope(
-  input: Parameters<typeof resolveSidebarProjectScopeKeys>[0],
-) {
+export function resolveSidebarProjectScope(input: SidebarScopeInput) {
   const projectScopeKeys = resolveSidebarProjectScopeKeys(input).filter(
     (key) => !input.groups.some((group) => group.projectKey === key && group.archived),
   );
