@@ -27,7 +27,7 @@ git clone --depth 1 https://github.com/Melvynx/t3code-custom ~/t3code-melvyn
 cd ~/t3code-melvyn && melvyn/install.sh && melvyn/auto-update.sh on
 ```
 
-`install.sh` takes the interface of this commit already built by GitHub, puts it in the official app, starts the result once on empty data and installs `/Applications/T3 Code Melvyn.app` next to the official one (`~/Applications` when the first is read-only). It downloads its own Node.js. On a first install it also adds the theme, the settings in `settings/` and the `/sub-chat` skill, which an agent also picks up each time it launches a chat. Data lives in `~/.t3-personal`. Existing settings, and a theme or skill you changed, are kept.
+`install.sh` takes the interface of this commit already built by GitHub, puts it in the official app, starts the result once on empty data and installs `/Applications/T3 Code Melvyn.app` next to the official one (`~/Applications` when the first is read-only). It downloads its own Node.js. On a first install it also adds the theme, the settings in `settings/` and the `/sub-chat` skill, which an agent also picks up when you ask for a separate chat or want to follow the work yourself; internal work such as audits, tests and research goes to its own subagents. Data lives in `~/.t3-personal`. Existing settings, and a theme or skill you changed, are kept.
 
 If you changed the code, the interface is built on your Mac instead: a few minutes, 8 GB free.
 
