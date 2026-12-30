@@ -95,9 +95,9 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "workspace", group: "workspace", label: msg("Local checkout or worktree") },
   { id: "openIn", group: "workspace", label: msg("Open in editor") },
   { id: "scripts", group: "workspace", label: msg("Project scripts") },
-  { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
-  { id: "git", group: "versionControl", label: msg("Git actions") },
-  { id: "repositories", group: "versionControl", label: msg("Repositories") },
+  { id: "branch", group: "workspace", label: msg("Branch and pull request") },
+  { id: "git", group: "workspace", label: msg("Git actions") },
+  { id: "repositories", group: "workspace", label: msg("Repositories") },
   {
     id: "servers",
     group: null,
@@ -106,11 +106,11 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
-  { id: "usage", group: null, label: msg("Usage limits") },
-  { id: "context", group: null, label: msg("Context window") },
+  { id: "usage", group: "usage", label: msg("Usage limits") },
+  { id: "context", group: "usage", label: msg("Context window") },
   {
     id: "machineLoad",
-    group: null,
+    group: "usage",
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
   },
 ] as const;

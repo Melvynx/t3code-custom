@@ -154,11 +154,11 @@ export function ThreadDetailsCard({
   const card = (
     <div
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
-        mode === "popover" &&
-          "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
+        "isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden",
+        mode === "inline"
+          ? "h-full"
+          : "dropdown-glass rounded-2xl max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
-      style={placement ? { maxHeight: height } : undefined}
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
@@ -202,14 +202,15 @@ export function ThreadDetailsCard({
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
           // Skip the return transition to avoid overlapping the rising preview.
           className={cn(
-            "absolute z-20",
-            topInset > 0 && "transition-[top] duration-150 ease-out motion-reduce:transition-none",
+            "absolute top-0 z-20 border-l border-border/80 bg-background",
+            topInset > 0 &&
+              "transition-[padding-top] duration-150 ease-out motion-reduce:transition-none",
           )}
           style={{
             right: placement.right,
-            top: placement.y,
+            paddingTop: placement.y,
             width: placement.width,
-            maxHeight: height,
+            height: placement.y + height,
           }}
           data-density={density}
           data-thread-details-panel="inline"

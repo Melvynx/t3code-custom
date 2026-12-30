@@ -35,8 +35,28 @@ describe("chat canvas model", () => {
         detailsCardInlineOpen: true,
       }).detailsCardMode;
     expect(resolve(1400)).toBe("inline");
-    expect(resolve(900)).toBe("popover");
-    expect(resolve(1400, 900)).toBe("popover");
+    expect(resolve(800)).toBe("inline");
+    expect(resolve(799)).toBe("popover");
+    expect(resolve(1400, 799)).toBe("popover");
+  });
+
+  it("docks flush to the canvas and keeps the details below an open find bar", () => {
+    const placement = (findBar: ChatCanvasMeasurements["findBar"]) =>
+      resolveChatCanvasModel({
+        measurements: { ...measurements(1200), findBar },
+        detailsCardMeasurement: null,
+        threadRef,
+        preview: null,
+        detailsCardInlineOpen: true,
+      }).detailsCardPlacement;
+    expect(placement(null)).toEqual({ x: 920, right: 0, width: 280, y: 0, height: 900 });
+    expect(placement({ left: 908, right: 1188, bottom: 52 })).toEqual({
+      x: 920,
+      right: 0,
+      width: 280,
+      y: 64,
+      height: 836,
+    });
   });
 
   it("gives a closed card the presentation it opens in beside a dragged preview", () => {
@@ -64,7 +84,7 @@ describe("chat canvas model", () => {
   });
 
   describe("while a panel transition hides the open card", () => {
-    // Comfortable chat width; the card fits beside the chat from 1012 px.
+    // Comfortable chat width; the card fits beside the chat from 800 px.
     const settled = (width: number, maxChatWidth = 736): ChatCanvasMeasurements => ({
       ...measurements(width),
       maxChatWidth,
@@ -144,7 +164,7 @@ describe("chat canvas model", () => {
 
     it("keeps the chat still while the panel slides past it", () => {
       const opening = transitioning(settled(1116), 576, 936);
-      expect(resolve(opening).chat).toEqual({ left: 56, width: 736, insetStart: 0, insetEnd: 88 });
+      expect(resolve(opening).chat).toEqual({ left: 68, width: 736, insetStart: 0, insetEnd: 64 });
     });
 
     it("carries on from the interrupted frame when a transition is replaced", () => {

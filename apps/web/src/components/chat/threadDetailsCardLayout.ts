@@ -32,21 +32,22 @@ export function resolveThreadDetailsCardLayout({
   topInset?: number;
 }) {
   const gap = THREAD_DETAILS_CARD_GAP;
-  const x = container.width - width - gap;
+  const x = container.width - width;
   // The transition ends are sampled once, so a resize mid-animation can leave them
   // wider than the container is now.
   const fitWidth = Math.min(narrowestWidth, container.width);
-  if (fitWidth - width - gap - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth)
-    return null;
-  const y = gap + topInset;
+  // A docked panel can leave a narrower conversation than a floating preview.
+  const minChatWidth = Math.min(lane.minChatWidth, 440);
+  if (fitWidth - width - DETAILS_CARD_CLEARANCE - lane.padding < minChatWidth) return null;
+  const y = topInset > 0 ? topInset + gap : 0;
   const height =
     overlapsDetailsCard && frame && frame.x + frame.width > x - gap && frame.x < x + width + gap
-      ? Math.min(container.height - y - gap, frame.y - y - gap)
-      : container.height - y - gap;
+      ? Math.min(container.height - y, frame.y - y - gap)
+      : container.height - y;
   if (height < 160) return null;
   return {
     x,
-    right: gap,
+    right: 0,
     width,
     y,
     height,
