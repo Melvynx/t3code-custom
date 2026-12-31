@@ -440,7 +440,7 @@ export function SidebarThreadGroup(props: {
         <ChevronDownIcon
           aria-hidden
           className={cn(
-            "-ms-1 size-3.5 shrink-0 text-icon-muted",
+            "-ms-1 size-3 shrink-0 text-sidebar-muted-foreground",
             collapsed && "-rotate-90 rtl:rotate-90",
           )}
         />

@@ -166,7 +166,7 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
       }
     >
       {idle ? (
-        <MicIcon className={props.size === "compact" ? "size-4.5" : "size-5"} />
+        <MicIcon className="size-[18px]" />
       ) : recording ? (
         <StopGlyph className={prominent ? "size-4.5 text-foreground" : undefined} />
       ) : (

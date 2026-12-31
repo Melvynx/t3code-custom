@@ -90,7 +90,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       >
         <EnvironmentMachineIcon
           kind={activeEnvironment?.machine ?? "server"}
-          className="size-4 shrink-0 text-icon-muted"
+          className="size-3 shrink-0"
         />
         <ComposerContextLabel>
           <span dir={activeEnvironment ? textDirection(activeEnvironment.label) : undefined}>
@@ -140,11 +140,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
       >
         {autoEnvironmentLabel ? (
-          <ScaleIcon className="size-4 shrink-0 text-icon-muted" aria-hidden="true" />
+          <ScaleIcon className="size-3 shrink-0" aria-hidden="true" />
         ) : (
           <EnvironmentMachineIcon
             kind={activeEnvironment?.machine ?? "server"}
-            className="size-4 shrink-0 text-icon-muted"
+            className="size-3 shrink-0"
           />
         )}
         <ComposerContextLabel>
@@ -178,7 +178,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
               }}
             >
               <span className="inline-flex items-center gap-1.5">
-                <ScaleIcon className="size-4 text-icon-muted" aria-hidden="true" />
+                <ScaleIcon className="size-3" aria-hidden="true" />
                 {autoEnvironmentLabel ?? gt`Auto balance`}
               </span>
             </SelectItem>
@@ -200,10 +200,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
                   }
                 >
                   <span className="flex w-full min-w-0 items-center gap-1.5">
-                    <EnvironmentMachineIcon
-                      kind={env.machine}
-                      className="size-4 shrink-0 text-icon-muted"
-                    />
+                    <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
                     <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
                       {env.label}
                     </span>
@@ -221,7 +218,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           {onAddToMachine ? (
             <SelectItem value={ADD_MACHINE_VALUE}>
               <span className={ADD_TO_MACHINE_LABEL_CLASS}>
-                <PlusIcon aria-hidden="true" className="size-4 text-icon-muted" />
+                <PlusIcon aria-hidden="true" className="size-3" />
                 <T>Add to another machine</T>
               </span>
             </SelectItem>

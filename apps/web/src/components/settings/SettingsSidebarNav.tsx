@@ -138,7 +138,7 @@ function scrollResultIntoView(row: HTMLElement | null) {
 
 function SettingsSectionIcon({ to }: { to: SettingsPath }) {
   const Icon = SETTINGS_SECTION_ICONS[to];
-  return <Icon className="size-4.5 shrink-0 text-(--sidebar-icon-color)" />;
+  return <Icon className="size-4 shrink-0" />;
 }
 
 export function SettingsSidebarNav({ pathname }: { pathname: string }) {
@@ -338,7 +338,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 !compactSearchOpen && "max-md:hidden",
               )}
             >
-              <SearchIcon className="size-4.5 shrink-0 text-(--sidebar-icon-color)" />
+              <SearchIcon className="size-4 shrink-0" />
               {/* Native search inputs clear on Escape even during IME composition. */}
               <SidebarInput
                 ref={searchInputRef}
@@ -377,7 +377,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                     searchInputRef.current?.focus();
                   }}
                 >
-                  <XIcon className="size-3.5 text-icon-muted" />
+                  <XIcon className="size-3.5" />
                 </Button>
               ) : (
                 <Kbd>/</Kbd>
@@ -449,7 +449,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                         aria-label={gt`Search settings`}
                         onClick={() => setCompactSearchOpen(true)}
                       >
-                        <SearchIcon className="size-4.5" />
+                        <SearchIcon className="size-4" />
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   </SidebarMenu>

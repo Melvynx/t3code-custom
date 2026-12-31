@@ -57,7 +57,7 @@ export function arrangeTree(
 /** One level is as wide as the step from a row's icon to its title. */
 export const SUBCHAT_LEVEL_WIDTH = 18;
 /** From a line to the surface of the row it turns into. */
-export const SUBCHAT_ELBOW_WIDTH = 6;
+const SUBCHAT_ELBOW_WIDTH = 6;
 /** Past this many levels rows stop moving right, so titles keep some room. */
 const MAX_LEVELS = 5;
 

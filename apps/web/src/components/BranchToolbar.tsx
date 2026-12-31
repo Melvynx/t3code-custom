@@ -322,9 +322,7 @@ const RunContextSelector = memo(function RunContextSelector({
         )
       }
     >
-      <WorkspaceIcon
-        className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-4 shrink-0 text-icon-muted"}
-      />
+      <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />
     </SharedTooltipTrigger>
   );
   const environmentIcon = (
@@ -334,7 +332,7 @@ const RunContextSelector = memo(function RunContextSelector({
     >
       {autoEnvironmentLabel ? (
         <ScaleIcon
-          className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-4 shrink-0 text-icon-muted"}
+          className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
           aria-hidden="true"
         />
       ) : (
@@ -342,9 +340,7 @@ const RunContextSelector = memo(function RunContextSelector({
           kind={activeEnvironment?.machine ?? "server"}
           // Wide machine glyphs need a little more box to match the square row icons.
           className={
-            isPanel
-              ? cn(THREAD_DETAILS_PANEL_ICON_CLASS, "-mx-px size-4.5")
-              : "size-4 shrink-0 text-icon-muted"
+            isPanel ? cn(THREAD_DETAILS_PANEL_ICON_CLASS, "-mx-px size-4.5") : "size-3 shrink-0"
           }
         />
       )}
@@ -458,7 +454,7 @@ const RunContextSelector = memo(function RunContextSelector({
                     }}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <ScaleIcon className="size-4 text-icon-muted" aria-hidden="true" />
+                      <ScaleIcon className="size-3" aria-hidden="true" />
                       <span className="min-w-0 truncate">
                         {autoEnvironmentLabel ?? gt`Auto balance`}
                       </span>
@@ -483,10 +479,7 @@ const RunContextSelector = memo(function RunContextSelector({
                         closeOnClick
                       >
                         <span className="flex w-full min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon
-                            kind={env.machine}
-                            className="size-4 shrink-0 text-icon-muted"
-                          />
+                          <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
                           <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
                             {env.label}
                           </span>
@@ -506,7 +499,7 @@ const RunContextSelector = memo(function RunContextSelector({
                 <MenuSub>
                   <MenuSubTrigger>
                     <span className={ADD_TO_MACHINE_LABEL_CLASS}>
-                      <PlusIcon className="size-4 text-icon-muted" />
+                      <PlusIcon className="size-3" />
                       <span className="min-w-0 truncate">
                         <T>Add to another machine</T>
                       </span>
@@ -519,10 +512,7 @@ const RunContextSelector = memo(function RunContextSelector({
                         onClick={() => onAddToMachine(target.environmentId)}
                       >
                         <span className="flex min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon
-                            kind={target.machine}
-                            className="size-4 text-icon-muted"
-                          />
+                          <EnvironmentMachineIcon kind={target.machine} className="size-3" />
                           <span className="min-w-0 truncate" dir={textDirection(target.label)}>
                             {target.label}
                           </span>
@@ -558,16 +548,16 @@ const RunContextSelector = memo(function RunContextSelector({
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   {activeWorktreePath ? (
-                    <FolderGitIcon className="size-4 text-icon-muted" />
+                    <FolderGitIcon className="size-3" />
                   ) : (
-                    <FolderIcon className="size-4 text-icon-muted" />
+                    <FolderIcon className="size-3" />
                   )}
                   <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
                 </span>
               </MenuRadioItem>
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <FolderGit2Icon className="size-4 text-icon-muted" />
+                  <FolderGit2Icon className="size-3" />
                   <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
                 </span>
               </MenuRadioItem>

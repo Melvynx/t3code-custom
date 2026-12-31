@@ -295,7 +295,7 @@ export function SidebarProviderStack(props: {
         acpRegistryIconUrl={currentEntry.acpRegistryIconUrl}
         showBadge={showInstanceBadge}
         size="compact"
-        iconClassName="size-4"
+        iconClassName="opacity-70"
       />
     </span>
   );
@@ -1564,7 +1564,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             type="button"
             aria-label={gt`Unpin thread`}
             onClick={handleUnpinClick}
-            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-icon-muted outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-sidebar-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
         label={
@@ -1575,15 +1575,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         <PinIcon
           aria-hidden
-          className="size-3.5 shrink-0 group-hover/unpin:hidden group-focus-visible/unpin:hidden"
+          className="size-3 shrink-0 group-hover/unpin:hidden group-focus-visible/unpin:hidden"
         />
         <PinOffIcon
           aria-hidden
-          className="hidden size-3.5 shrink-0 group-hover/unpin:block group-focus-visible/unpin:block"
+          className="hidden size-3 shrink-0 group-hover/unpin:block group-focus-visible/unpin:block"
         />
       </SharedTooltipTrigger>
     ) : (
-      <PinIcon aria-label={gt`Pinned`} role="img" className="size-3.5 shrink-0 text-icon-muted" />
+      <PinIcon
+        aria-label={gt`Pinned`}
+        role="img"
+        className="size-3 shrink-0 text-sidebar-muted-foreground"
+      />
     )
   ) : null;
 

@@ -52,7 +52,7 @@ export const ComposerStashBadge = memo(function ComposerStashBadge(props: {
         }
         label={props.shortcutLabel ? `${label} (${props.shortcutLabel})` : label}
       >
-        <LayersIcon aria-hidden className="size-4.5 shrink-0 text-icon-muted" />
+        <LayersIcon aria-hidden className="size-4 shrink-0" />
         <span
           // Remounting the count per stash restarts its CSS pulse; no timer has to end it.
           key={props.pulseKey}

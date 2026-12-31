@@ -135,7 +135,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --control-radius: 0.5rem;
   --sidebar-content-inset: 0.5rem;
   --sidebar-control-gap: 0.5rem;
-  --sidebar-icon-color: var(--contrast-sidebar-foreground);
+  --sidebar-icon-color: var(--contrast-sidebar-muted-foreground);
   --sidebar-row-content-inset: 0.625rem;
   --command-shell-inset: 0.5rem;
   --command-content-inset: 1rem;
@@ -1962,22 +1962,9 @@ body {
     stroke-width: 2.2;
   }
 
-  /* These Lucide paths span just 10–14 of 24 units. Enlarge the drawing
-     inside the viewBox without moving labels or changing hit areas. */
-  :where(
-      svg.lucide-plus,
-      svg.lucide-minus,
-      svg.lucide-x,
-      svg.lucide-chevron-up,
-      svg.lucide-chevron-down,
-      svg.lucide-chevron-left,
-      svg.lucide-chevron-right,
-      svg.lucide-arrow-up-left,
-      svg.lucide-arrow-up-right,
-      svg.lucide-arrow-down-left,
-      svg.lucide-arrow-down-right
-    )
-    > path {
+  /* Keep extra reach for add/remove actions. Inline chevrons and other
+     secondary glyphs use their native proportions. */
+  :where(svg.lucide-plus, svg.lucide-minus) > path {
     transform-origin: center;
     scale: 1.25;
   }

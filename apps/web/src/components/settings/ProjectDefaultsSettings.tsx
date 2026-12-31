@@ -408,7 +408,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               >
                 <SelectTrigger size="sm" aria-label={gt`Default permissions`}>
                   {!mixedPermissions && (
-                    <PermissionIcon className="size-4 shrink-0 text-icon-muted" />
+                    <PermissionIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   )}
                   <SelectValue>
                     {mixedPermissions
@@ -435,7 +435,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                       >
                         <div className="grid gap-0.5">
                           <span className="inline-flex items-center gap-1.5 font-medium">
-                            <Icon className="size-4 shrink-0 text-icon-muted" />
+                            <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                             {m(option.label)}
                           </span>
                           <span className="text-xs leading-4 text-muted-foreground">

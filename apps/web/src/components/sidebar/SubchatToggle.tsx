@@ -27,14 +27,14 @@ export function SubchatToggle(props: { count: number; open: boolean; onToggle: (
             event.stopPropagation();
             props.onToggle();
           }}
-          className="relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-icon-muted outline-none transition-colors after:absolute after:-inset-x-1 after:-inset-y-1.5 hover:bg-sidebar-row-active hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-sidebar-muted-foreground outline-none transition-colors after:absolute after:-inset-x-1 after:-inset-y-1.5 hover:bg-sidebar-row-active hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       }
     >
       <ChevronRightIcon
         aria-hidden
         className={cn(
-          "size-3.5 transition-transform duration-150 motion-reduce:transition-none",
+          "size-3 transition-transform duration-150 motion-reduce:transition-none",
           props.open ? "rotate-90" : "rtl:rotate-180",
         )}
       />

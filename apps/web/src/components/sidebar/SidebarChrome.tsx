@@ -174,7 +174,7 @@ function HistoryNavigationButton({
       }
       side="bottom"
     >
-      <Icon className="size-5" />
+      <Icon className="size-4" />
     </SharedTooltipTrigger>
   );
 }
@@ -311,7 +311,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           <SidebarUtilityItem
             icon={
               <>
-                <SettingsIcon className="size-5" />
+                <SettingsIcon />
                 {hasMcpFailures ? (
                   <span
                     aria-hidden

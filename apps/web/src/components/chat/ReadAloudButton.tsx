@@ -62,7 +62,7 @@ function EnabledReadAloudButton({
         render={
           <Button
             type="button"
-            size="icon-xs"
+            size="xs"
             // The player above the composer shows what is being read; this only marks which reply.
             variant={reading ? "ghost" : "ghost-muted"}
             aria-label={label}
@@ -75,7 +75,7 @@ function EnabledReadAloudButton({
               toastReadAloudError(id, gt`Could not read aloud`);
             }}
           >
-            <Volume2Icon className="size-4" />
+            <Volume2Icon className="size-3" />
           </Button>
         }
       />

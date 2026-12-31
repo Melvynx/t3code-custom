@@ -167,7 +167,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           <PinIcon
             aria-label={gt`Pinned`}
             role="img"
-            className="size-3.5 shrink-0 text-icon-muted"
+            className="size-3 shrink-0 text-sidebar-muted-foreground"
           />
         ) : null}
         {dot ? (
@@ -192,7 +192,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         <ChevronDownIcon
           aria-hidden
           className={cn(
-            "size-4 shrink-0 text-icon-muted transition-transform",
+            "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
             collapsed && "-rotate-90",
           )}
         />
@@ -217,7 +217,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             </>
           }
         >
-          <PlusIcon aria-hidden className="size-4.5 text-icon-muted" />
+          <PlusIcon aria-hidden className="size-4" />
         </SharedTooltipTrigger>
       </span>
     </li>
