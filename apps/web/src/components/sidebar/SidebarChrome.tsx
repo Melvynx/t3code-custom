@@ -311,7 +311,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           <SidebarUtilityItem
             icon={
               <>
-                <SettingsIcon />
+                <SettingsIcon className="size-5" />
                 {hasMcpFailures ? (
                   <span
                     aria-hidden

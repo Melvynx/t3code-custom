@@ -221,7 +221,7 @@ function AssistantForkButton({
       render={
         <Button
           type="button"
-          size="xs"
+          size="icon-xs"
           variant="ghost"
           disabled={busy}
           onClick={() => {
@@ -239,7 +239,7 @@ function AssistantForkButton({
         </>
       }
     >
-      <GitForkIcon className={cn("size-3", busy && "motion-safe:animate-pulse")} />
+      <GitForkIcon className={cn("size-4", busy && "motion-safe:animate-pulse")} />
     </SharedTooltipTrigger>
   );
 }
@@ -357,7 +357,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
       render={
         <Button
           type="button"
-          size="xs"
+          size="icon-xs"
           variant="ghost-muted"
           onClick={(event) => reply(event.currentTarget.ownerDocument)}
           aria-label={gt`Reply to this response`}
@@ -369,7 +369,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
         </>
       }
     >
-      <ReplyIcon className="size-3" />
+      <ReplyIcon className="size-4" />
     </SharedTooltipTrigger>
   );
 }

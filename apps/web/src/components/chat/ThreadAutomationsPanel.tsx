@@ -165,7 +165,7 @@ export function ThreadAutomationsPanel(props: {
                 })
               }
             >
-              <Settings2Icon className="size-3.5" />
+              <Settings2Icon className="size-4 text-icon-muted" />
             </ThreadDetailsControl>
           }
           label={
@@ -233,7 +233,7 @@ export function ThreadAutomationsPanel(props: {
                     })
                   }
                 >
-                  <PencilIcon className="size-3.5" />
+                  <PencilIcon className="size-4 text-icon-muted" />
                 </ThreadDetailsControl>
               }
               label={
@@ -256,7 +256,7 @@ export function ThreadAutomationsPanel(props: {
                     }
                     onClick={() => void runNow(task)}
                   >
-                    <PlayIcon className="size-3.5" />
+                    <PlayIcon className="size-4 text-icon-muted" />
                   </ThreadDetailsControl>
                 }
                 label={

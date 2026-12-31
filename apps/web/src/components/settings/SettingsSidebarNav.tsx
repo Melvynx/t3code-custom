@@ -138,7 +138,7 @@ function scrollResultIntoView(row: HTMLElement | null) {
 
 function SettingsSectionIcon({ to }: { to: SettingsPath }) {
   const Icon = SETTINGS_SECTION_ICONS[to];
-  return <Icon className="size-4 shrink-0 text-(--sidebar-icon-color)" />;
+  return <Icon className="size-4.5 shrink-0 text-(--sidebar-icon-color)" />;
 }
 
 export function SettingsSidebarNav({ pathname }: { pathname: string }) {
@@ -338,7 +338,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 !compactSearchOpen && "max-md:hidden",
               )}
             >
-              <SearchIcon className="size-4 shrink-0 text-sidebar-muted-foreground/80" />
+              <SearchIcon className="size-4.5 shrink-0 text-(--sidebar-icon-color)" />
               {/* Native search inputs clear on Escape even during IME composition. */}
               <SidebarInput
                 ref={searchInputRef}
@@ -377,7 +377,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                     searchInputRef.current?.focus();
                   }}
                 >
-                  <XIcon className="size-3" />
+                  <XIcon className="size-3.5 text-icon-muted" />
                 </Button>
               ) : (
                 <Kbd>/</Kbd>
@@ -449,7 +449,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                         aria-label={gt`Search settings`}
                         onClick={() => setCompactSearchOpen(true)}
                       >
-                        <SearchIcon />
+                        <SearchIcon className="size-4.5" />
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   </SidebarMenu>
@@ -524,7 +524,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                       <div role="group" aria-labelledby={`settings-nav-group-${index}`}>
                         <SidebarMenu>
                           {group.paths.map((to) => {
-                            const Icon = SETTINGS_SECTION_ICONS[to];
                             const isActive = activePath === to || activePath.startsWith(`${to}/`);
                             return (
                               <SidebarMenuItem key={to}>
@@ -536,7 +535,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                                   onFocus={() => preloadSection(to)}
                                   onClick={() => handleSectionClick(to)}
                                 >
-                                  <Icon />
+                                  <SettingsSectionIcon to={to} />
                                   <span
                                     className={cn(
                                       "truncate",

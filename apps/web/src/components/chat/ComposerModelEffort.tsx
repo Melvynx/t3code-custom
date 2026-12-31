@@ -169,7 +169,11 @@ export function describeComposerEffort(
         ) : null}
         {display.speedIcon ? <FastBolt ultra={display.speedIcon === "ultrafast"} /> : null}
         {display.ultracode ? (
-          <WorkflowIcon aria-hidden="true" data-composer-control-icon className="size-3" />
+          <WorkflowIcon
+            aria-hidden="true"
+            data-composer-control-icon
+            className="size-4 text-icon-muted"
+          />
         ) : null}
         {contextWindow ? (
           <span
@@ -684,7 +688,7 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
         className={FOOTER_SEGMENT}
         onClick={() => traits.changeBoolean(ultracodeToggle.id, !on)}
       >
-        <WorkflowIcon aria-hidden="true" className="size-3" />
+        <WorkflowIcon aria-hidden="true" className="size-4 text-icon-muted" />
         {ultracodeToggle.label}
       </button>
     </div>
@@ -722,9 +726,9 @@ function PermissionsMenu(props: {
           />
         }
       >
-        <CurrentIcon aria-hidden="true" className="size-3.5" />
+        <CurrentIcon aria-hidden="true" className="size-4 text-icon-muted" />
         {current.label}
-        <ChevronUpIcon aria-hidden="true" className="size-3" />
+        <ChevronUpIcon aria-hidden="true" className="size-4 text-icon-muted" />
       </MenuTrigger>
       <MenuPopup
         side="top"

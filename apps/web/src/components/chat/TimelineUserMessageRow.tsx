@@ -1459,7 +1459,7 @@ function RevertUserMessageButton({
       render={
         <Button
           type="button"
-          size="xs"
+          size="icon-xs"
           variant="ghost"
           disabled={activity.isRevertingCheckpoint || activity.isWorking}
           onClick={() => ctx.onRevertToTurnCount(turnCount, messageId)}
@@ -1472,7 +1472,7 @@ function RevertUserMessageButton({
         </>
       }
     >
-      <PencilIcon className="size-3" />
+      <PencilIcon className="size-4" />
     </SharedTooltipTrigger>
   );
 }

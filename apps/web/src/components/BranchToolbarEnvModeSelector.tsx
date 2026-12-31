@@ -80,11 +80,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         data-composer-context-control
       >
         {activeWorktreePath ? (
-          <FolderGitIcon className="size-3" />
+          <FolderGitIcon className="size-4 text-icon-muted" />
         ) : effectiveEnvMode === "worktree" ? (
-          <FolderGit2Icon className="size-3" />
+          <FolderGit2Icon className="size-4 text-icon-muted" />
         ) : (
-          <FolderIcon className="size-3" />
+          <FolderIcon className="size-4 text-icon-muted" />
         )}
         <ComposerContextLabel>
           <bdi dir="ltr">
@@ -146,11 +146,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         }
       >
         {effectiveEnvMode === "worktree" ? (
-          <FolderGit2Icon className="size-3" />
+          <FolderGit2Icon className="size-4 text-icon-muted" />
         ) : activeWorktreePath ? (
-          <FolderGitIcon className="size-3" />
+          <FolderGitIcon className="size-4 text-icon-muted" />
         ) : (
-          <FolderIcon className="size-3" />
+          <FolderIcon className="size-4 text-icon-muted" />
         )}
         <ComposerContextLabel>
           <SelectValue />
@@ -168,16 +168,16 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           <SelectItem value="local">
             <span className="inline-flex items-center gap-1.5">
               {activeWorktreePath ? (
-                <FolderGitIcon className="size-3" />
+                <FolderGitIcon className="size-4 text-icon-muted" />
               ) : (
-                <FolderIcon className="size-3" />
+                <FolderIcon className="size-4 text-icon-muted" />
               )}
               {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
             </span>
           </SelectItem>
           <SelectItem value="worktree">
             <span className="inline-flex items-center gap-1.5">
-              <FolderGit2Icon className="size-3" />
+              <FolderGit2Icon className="size-4 text-icon-muted" />
               {resolveEnvModeLabel("worktree", m)}
             </span>
           </SelectItem>
