@@ -1948,9 +1948,38 @@ body {
 }
 
 @layer base {
-  /* Keep Lucide's rounded 2-unit stroke. Small controls need a little more weight. */
-  :where(svg.lucide[stroke-width="2"]:is(.size-3, .size-3\.5, .size-4)) {
+  /* Compact controls also inherit their icon size from a parent button. */
+  :where(
+    svg.lucide[stroke-width="2"]:is(
+        .size-2\.5,
+        .size-3,
+        .size-3\.25,
+        .size-3\.5,
+        .size-4,
+        :not([class*="size-"])
+      )
+  ) {
     stroke-width: 2.2;
+  }
+
+  /* These Lucide paths span just 10–14 of 24 units. Enlarge the drawing
+     inside the viewBox without moving labels or changing hit areas. */
+  :where(
+      svg.lucide-plus,
+      svg.lucide-minus,
+      svg.lucide-x,
+      svg.lucide-chevron-up,
+      svg.lucide-chevron-down,
+      svg.lucide-chevron-left,
+      svg.lucide-chevron-right,
+      svg.lucide-arrow-up-left,
+      svg.lucide-arrow-up-right,
+      svg.lucide-arrow-down-left,
+      svg.lucide-arrow-down-right
+    )
+    > path {
+    transform-origin: center;
+    scale: 1.25;
   }
 
   /* Chromium 151-153 reshapes edited text from a reused prefix, so ligatures
