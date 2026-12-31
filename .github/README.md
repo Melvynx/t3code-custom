@@ -38,7 +38,23 @@ cd ~/t3code-melvyn && melvyn/install.sh
 
 L'app s'installe à côté du T3 Code officiel, avec ses propres données dans `~/.t3-personal`. Détails et mise à jour : [melvyn/README.md](../melvyn/README.md).
 
-Sur Windows ou Linux, l'installateur ne marche pas. Tu peux importer [le thème](../melvyn/themes/claude-code.json) dans le T3 Code officiel avec Settings → Appearance → Add theme.
+### Sur Windows
+
+Il faut Windows 10 ou 11, Node.js 22 ou plus récent, Git, et Claude Code ou Codex déjà connecté. Dans PowerShell, depuis un dossier au chemin court comme `C:\dev` :
+
+```powershell
+git clone --depth 1 --no-checkout https://github.com/Melvynx/t3code-custom t3code-melvyn
+cd t3code-melvyn
+git sparse-checkout set --no-cone "/*" "!/.repos/"
+git checkout melvyn
+node melvyn/install-windows.mjs
+```
+
+L'app arrive dans le menu Démarrer sous « T3 Code Melvyn ».
+
+### Sur Linux
+
+L'installateur ne marche pas. Tu peux importer [le thème](../melvyn/themes/claude-code.json) dans le T3 Code officiel avec Settings → Appearance → Add theme.
 
 ## Licence
 
